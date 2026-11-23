@@ -1,0 +1,158 @@
+from copy import deepcopy
+import logging
+import os
+from pathlib import Path
+from typing import Any
+
+
+logger = logging.getLogger(__name__)
+SERVICE_DIRECTORY = Path(__file__).resolve().parent
+DEFAULT_MODEL_PATH = SERVICE_DIRECTORY / "models" / "best.pt"
+DEFAULT_CONFIDENCE_THRESHOLD = 0.25
+
+
+class ModelLoader:
+    def __init__(
+        self,
+        model_path: str | Path | None = None,
+        confidence_threshold: float | str | None = None,
+    ) -> None:
+        configured_model_path = (
+            model_path
+            if model_path is not None
+            else os.getenv("FISHTRACK_MODEL_PATH", str(DEFAULT_MODEL_PATH))
+        )
+        configured_path = Path(configured_model_path).expanduser()
+        if not configured_path.is_absolute():
+            configured_path = SERVICE_DIRECTORY / configured_path
+
+        self.model_path = configured_path.resolve()
+        self.model: Any | None = None
+        self.device = "cpu"
+        self.class_names: list[dict[str, int | str]] = []
+        self.error: str | None = None
+        self.configuration_error: str | None = None
+        self.confidence_threshold = self._parse_confidence_threshold(
+            confidence_threshold
+            if confidence_threshold is not None
+            else os.getenv(
+                "FISHTRACK_CONFIDENCE_THRESHOLD",
+                str(DEFAULT_CONFIDENCE_THRESHOLD),
+            )
+        )
+
+    def load(self) -> None:
+        self.model = None
+        self.device = "cpu"
+        self.class_names = []
+        self.error = self.configuration_error
+
+        if self.error is not None:
+            return
+
+        if not self.model_path.is_file():
+            return
+
+        try:
+            import torch
+            from ultralytics import YOLO
+        except Exception:
+            logger.exception("Could not import the Ultralytics model loader.")
+            self.error = "YOLO dependencies could not be loaded. Check the Python service installation."
+            return
+
+        try:
+            model = YOLO(str(self.model_path))
+            class_names = self._normalize_class_names(model.names)
+        except Exception:
+            logger.exception("Could not load the configured YOLO model file.")
+            self.error = "The model file could not be loaded as a supported YOLO checkpoint."
+            return
+
+        self.model = model
+        self.class_names = class_names
+        self.device = self._select_device(torch)
+        logger.info("FishTrack selected %s for YOLO inference.", self.device)
+
+    def create_tracking_model(self) -> Any:
+        if self.model is None:
+            raise RuntimeError("The configured YOLO model has not loaded.")
+
+        return deepcopy(self.model)
+
+    def status(self) -> dict[str, object]:
+        is_available = self.model_path.is_file()
+
+        if self.error is not None:
+            load_status = "error"
+        elif self.model is not None:
+            load_status = "loaded"
+        elif not is_available:
+            load_status = "missing"
+        else:
+            load_status = "not_loaded"
+
+        return {
+            "availability": "available" if is_available else "missing",
+            "load_status": load_status,
+            "model_file": self.model_path.name,
+            "device": self.device if self.model is not None else None,
+            "confidence_threshold": self.confidence_threshold,
+            "class_count": len(self.class_names),
+            "class_names": self.class_names,
+            "error": self.error,
+        }
+
+    @staticmethod
+    def _select_device(torch: Any) -> str:
+        for device, backend in (
+            ("cuda:0", torch.cuda),
+            ("xpu:0", getattr(torch, "xpu", None)),
+            ("mps", getattr(torch.backends, "mps", None)),
+        ):
+            if backend is None:
+                continue
+
+            try:
+                if backend.is_available():
+                    return device
+            except (RuntimeError, OSError):
+                logger.warning("Could not check availability for %s.", device, exc_info=True)
+
+        return "cpu"
+
+    def _parse_confidence_threshold(self, value: float | str) -> float | None:
+        try:
+            threshold = float(value)
+        except (TypeError, ValueError):
+            self.configuration_error = (
+                "FISHTRACK_CONFIDENCE_THRESHOLD must be a number from 0 to 1."
+            )
+            return None
+
+        if not 0.0 <= threshold <= 1.0:
+            self.configuration_error = (
+                "FISHTRACK_CONFIDENCE_THRESHOLD must be a number from 0 to 1."
+            )
+            return None
+
+        return threshold
+
+    @staticmethod
+    def _normalize_class_names(names: Any) -> list[dict[str, int | str]]:
+        if isinstance(names, dict):
+            name_pairs = names.items()
+        elif isinstance(names, (list, tuple)):
+            name_pairs = enumerate(names)
+        else:
+            raise ValueError("The model class names must be a mapping or sequence.")
+
+        normalized_names: list[dict[str, int | str]] = []
+        for class_id, name in name_pairs:
+            normalized_names.append({"class_id": int(class_id), "name": str(name)})
+
+        normalized_names.sort(key=lambda item: item["class_id"])
+        if not normalized_names:
+            raise ValueError("The model did not define any class names.")
+
+        return normalized_names

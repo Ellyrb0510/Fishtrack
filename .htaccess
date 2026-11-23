@@ -1,0 +1,3 @@
+<If "%{DOCUMENT_ROOT} =~ m#(?i)^c:/wamp64/www/?$#">
+    Require all denied
+</If>

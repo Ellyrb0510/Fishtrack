@@ -1,0 +1,4 @@
+fastapi==0.163.1
+ultralytics==8.4.215
+uvicorn==0.54.0
+lap==0.5.14
