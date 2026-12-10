@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: fishtrack
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /login
+    envVars:
+      - key: APP_NAME
+        value: FishTrack
+      - key: APP_ENV
+        value: production
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        sync: false
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: DB_CHARSET
+        value: utf8
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: FISHTRACK_PRIVATE_STORAGE
+        value: /tmp/fishtrack-private
+      - key: FISHTRACK_PYTHON_URL
+        sync: false
+      - key: FISHTRACK_PYTHON_PROCESSING_TIMEOUT
+        value: "81900"
+      - key: FISHTRACK_SURVEY_TIMEZONE
+        value: Asia/Manila
+      - key: MAIL_MAILER
+        value: log
