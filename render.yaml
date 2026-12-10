@@ -40,9 +40,17 @@ services:
       - key: FISHTRACK_PRIVATE_STORAGE
         value: /tmp/fishtrack-private
       - key: FISHTRACK_PYTHON_URL
-        sync: false
+        value: http://127.0.0.1:8100
       - key: FISHTRACK_PYTHON_PROCESSING_TIMEOUT
         value: "81900"
+      - key: ROBOFLOW_API_URL
+        value: https://serverless.roboflow.com
+      - key: ROBOFLOW_API_KEY
+        sync: false
+      - key: ROBOFLOW_WORKSPACE
+        value: edgardo-amigo
+      - key: ROBOFLOW_WORKFLOW
+        value: fishtrack-crjou-1-yolo26s-t1-vfishtrack-crjou-1-yolo26s-t1-logic
       - key: FISHTRACK_SURVEY_TIMEZONE
         value: Asia/Manila
       - key: MAIL_MAILER
