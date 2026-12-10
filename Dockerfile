@@ -21,7 +21,7 @@ RUN apt-get update \
         libpq-dev \
         libzip-dev \
         unzip \
-    && docker-php-ext-install bcmath intl mbstring opcache pdo_pgsql zip \
+    && docker-php-ext-install bcmath intl mbstring pdo_pgsql zip \
     && rm -rf /var/lib/apt/lists/*
 
 COPY config/php-upload.ini /usr/local/etc/php/conf.d/zz-fishtrack-upload.ini
