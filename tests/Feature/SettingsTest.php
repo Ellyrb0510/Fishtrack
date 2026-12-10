@@ -56,6 +56,11 @@ class SettingsTest extends TestCase
             'scientific_name' => 'Acanthochromis polyacanthus',
             'description' => 'A model-supported reef fish.',
         ]);
+        FishSpecies::factory()->create([
+            'name' => 'Blue-barred Parrotfish',
+            'model_class_name' => 'Blue-barred parrotfish',
+            'scientific_name' => 'Scarus ghobban',
+        ]);
 
         Http::preventStrayRequests();
         Http::fake([
@@ -63,10 +68,11 @@ class SettingsTest extends TestCase
                 'availability' => 'available',
                 'load_status' => 'loaded',
                 'model_file' => 'best.pt',
-                'class_count' => 2,
+                'class_count' => 3,
                 'class_names' => [
                     ['class_id' => 0, 'name' => 'Spiny Chromis'],
-                    ['class_id' => 1, 'name' => 'Unclassified Fish'],
+                    ['class_id' => 1, 'name' => 'Blue-barred parrotfish'],
+                    ['class_id' => 2, 'name' => 'Unclassified Fish'],
                 ],
                 'error' => null,
             ]),
@@ -81,9 +87,14 @@ class SettingsTest extends TestCase
             ->assertSee('Managed by your administrator for all accounts.')
             ->assertDontSee('name="confidence_threshold"', false)
             ->assertSee('Spiny Chromis')
+            ->assertSee('model-species/spiny-chromis.jpg')
             ->assertSee('Acanthochromis polyacanthus')
             ->assertSee('A model-supported reef fish.')
+            ->assertSee('Blue-barred Parrotfish')
+            ->assertSee('model-species/blue-barred-parrotfish.jpg')
+            ->assertSee('Scarus ghobban')
             ->assertSee('Unclassified Fish')
+            ->assertDontSee('model-species/unclassified-fish.jpg')
             ->assertDontSee('FISHTRACK_MODEL_PATH');
 
         Http::assertSent(fn (Request $request): bool => $request->url() === 'http://127.0.0.1:8100/model/status');

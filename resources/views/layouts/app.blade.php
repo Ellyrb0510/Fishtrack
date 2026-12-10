@@ -147,7 +147,7 @@
 
         <dialog id="signout-dialog" class="fixed inset-0 m-auto w-11/12 max-w-sm rounded-3xl bg-white shadow-2xl shadow-slate-950/20 backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm" aria-labelledby="signout-dialog-title" aria-describedby="signout-dialog-description">
             <div class="p-6">
-                <div class="flex items-start gap-4">
+                <div class="flex flex-col items-center gap-4 text-center">
                     <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600">
                         <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
                             <path d="M12 8v4m0 4h.01M10.3 4.8 3.8 16a2 2 0 0 0 1.7 3h13a2 2 0 0 0 1.7-3L13.7 4.8a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
@@ -158,9 +158,9 @@
                         <p id="signout-dialog-description" class="mt-1 text-sm leading-6 text-slate-500">You will need to sign in again to access your monitoring workspace.</p>
                     </div>
                 </div>
-                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                    <button type="button" id="cancel-signout" autofocus class="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600">Cancel</button>
+                <div class="mt-6 flex flex-col gap-2">
                     <button type="button" id="confirm-signout" class="min-h-11 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">Yes, sign out</button>
+                    <button type="button" id="cancel-signout" autofocus class="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600">Cancel</button>
                 </div>
             </div>
         </dialog>

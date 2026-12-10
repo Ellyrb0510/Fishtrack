@@ -11,18 +11,24 @@
         </header>
 
         <dl class="grid gap-3 sm:grid-cols-3" aria-label="All-account data summary">
-            @foreach (['Uploaded videos' => number_format($uploadCount), 'Original upload size' => \Illuminate\Support\Number::fileSize($originalBytes, maxPrecision: 1), 'Completed reports' => number_format($reportCount)] as $label => $value)
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                    <dt class="text-sm font-medium text-slate-600">{{ $label }}</dt>
-                    <dd class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums">{{ $value }}</dd>
-                </div>
+            @foreach ([
+                ['Uploaded videos', number_format($uploadCount), 'video'],
+                ['Original upload size', \Illuminate\Support\Number::fileSize($originalBytes, maxPrecision: 1), 'storage'],
+                ['Completed reports', number_format($reportCount), 'report'],
+            ] as [$label, $value, $icon])
+                @include('admin.metric-card')
             @endforeach
         </dl>
 
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="uploaded-footage-heading">
-            <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-4 sm:px-6">
-                <h2 id="uploaded-footage-heading" class="text-base font-semibold text-slate-900">Uploaded footage</h2>
-                <p class="text-xs leading-5 text-slate-600">{{ number_format($videos->total()) }} {{ Str::plural('record', $videos->total()) }}</p>
+            <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
+                @include('admin.card-icon', ['icon' => 'video'])
+                <div>
+                    <h2 id="uploaded-footage-heading" class="text-base font-semibold text-slate-900">Uploaded footage</h2>
+                    @if ($search === '')
+                        <p class="text-xs leading-5 text-slate-600">{{ number_format($videos->total()) }} {{ Str::plural('record', $videos->total()) }}</p>
+                    @endif
+                </div>
             </div>
 
             <form method="GET" action="{{ route('admin.data.index') }}" class="grid gap-3 border-b border-slate-100 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_auto] sm:items-end sm:px-6">
@@ -51,8 +57,9 @@
                                 <p class="text-xs font-medium text-slate-600">
                                     @if ($video->monitoring_sessions_count > 0)
                                         {{ $video->monitoring_sessions_count }} {{ Str::plural('survey', $video->monitoring_sessions_count) }} · {{ $video->report_count }} {{ Str::plural('report', $video->report_count) }}
-                                    @elseif ($video->retained_monitoring_sessions_exists)
-                                        Archived survey data retained
+                                        @if ($video->active_survey_count === 0)
+                                            · Archived survey data retained
+                                        @endif
                                     @else
                                         No linked surveys
                                     @endif

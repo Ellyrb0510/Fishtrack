@@ -69,6 +69,7 @@
                         <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-lagoon-800 px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition hover:bg-ocean-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700 disabled:cursor-wait disabled:opacity-60" data-video-submit>
                             Upload video
                         </button>
+                        <button type="button" hidden class="min-h-11 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-video-cancel>Cancel upload</button>
                         <p class="text-xs leading-5 text-slate-500">Create a monitoring session for this video to run the trained model.</p>
                     </div>
                 </form>
@@ -77,7 +78,7 @@
             <article class="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-900/[0.02] sm:p-6">
                 <div class="flex flex-col gap-1">
                     <h2 class="text-base font-semibold text-slate-900">Upload history</h2>
-                    <p class="text-sm leading-6 text-slate-500">Your newest uploads appear first. Only you can open their previews.</p>
+                    <p class="text-sm leading-6 text-slate-500">Your newest uploads appear first.</p>
                 </div>
 
                 @if ($videos->isEmpty())
@@ -127,10 +128,6 @@
                                         @endif
                                     </div>
                                 </div>
-                                @include('videos.player', [
-                                    'playerClass' => 'aspect-video max-h-80 w-full bg-slate-950 object-contain',
-                                    'playerLabel' => 'Preview '.$video->original_filename,
-                                ])
                             </article>
                         @endforeach
                     </div>

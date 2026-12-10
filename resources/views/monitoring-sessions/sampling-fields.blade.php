@@ -5,7 +5,7 @@
 @endphp
 <fieldset class="flex flex-col gap-2 rounded-xl border border-slate-200 px-3 pb-3 pt-1">
     <legend class="px-1 text-xs font-semibold text-slate-700">Sampling records <span class="font-normal text-slate-500">(optional)</span></legend>
-    <p class="text-xs leading-5 text-slate-600">Reuse a protocol code only for surveys with comparable coverage, camera setup, visibility, target species, and model and tracker settings. Include the survey date and the actual video time surveyed.</p>
+    <p class="text-xs leading-5 text-slate-600">Reuse a protocol code only for surveys with comparable coverage, camera setup, visibility, target species, and model and tracker settings. Include the survey date and the actual video time surveyed. Letters, numbers, spaces, hyphens, and underscores only.</p>
     <input type="hidden" name="sampling_form" value="{{ $samplingForm }}">
     <div class="grid gap-3 sm:grid-cols-2">
         <label class="flex flex-col gap-1 text-xs font-medium text-slate-700">

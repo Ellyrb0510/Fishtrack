@@ -1,7 +1,10 @@
 <?php
 
+use App\Jobs\ProcessMonitoringVideo;
 use App\Models\FishSpecies;
+use App\Models\ProcessingJob;
 use App\Models\User;
+use App\Models\Video;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Foundation\DevCommands;
@@ -9,11 +12,72 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
-DevCommands::artisan('queue:work database --queue=video-processing,default --sleep=1 --tries=1 --timeout=86340 --no-interaction', 'queue');
+DevCommands::artisan('queue:work database --queue=video-processing,default --sleep=1 --tries=1 --timeout=82800 --no-interaction', 'queue');
+DevCommands::artisan('schedule:work --no-interaction', 'scheduler');
+
+Artisan::command('fishtrack:recover-analyses', function (): void {
+    $staleBefore = now()->subMinutes(ProcessMonitoringVideo::StaleAfterMinutes);
+    $recovered = 0;
+
+    foreach (ProcessingJob::query()->where('status', 'processing')->where('processing_mode', 'model')
+        ->where('updated_at', '<=', $staleBefore)->lazyById(100, 'id') as $job) {
+        if (new ProcessMonitoringVideo($job->getKey())->recoverIfStale($staleBefore)) {
+            $recovered++;
+        }
+    }
+
+    $this->info("Recovered interrupted analyses: {$recovered}");
+})->purpose('Mark model runs with expired worker heartbeats as failed so they can be retried');
+
+Schedule::command('fishtrack:recover-analyses')->everyMinute()->withoutOverlapping(10);
+
+Artisan::command('fishtrack:audit-storage {--grace-hours=24}', function (): int {
+    $graceHours = filter_var($this->option('grace-hours'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($graceHours === false) {
+        $this->error('Grace hours must be a positive whole number.');
+
+        return 1;
+    }
+
+    $cutoff = now()->subHours($graceHours)->getTimestamp();
+    $disk = Storage::disk('local');
+    $confirmedMissingJobs = [];
+    $bytes = $count = 0;
+
+    foreach (['videos', 'processing/jobs'] as $directory) {
+        foreach ($disk->getDriver()->listContents($directory, true) as $file) {
+            if (! $file->isFile() || $file->lastModified() === null || $file->lastModified() > $cutoff) {
+                continue;
+            }
+
+            $path = $file->path();
+            if ($directory === 'videos') {
+                $original = preg_replace('/(?:\.browser\.webm|\.converting\.webm|\.deleting)\z/', '', $path);
+                $unreferenced = Video::query()->where('storage_path', $original)->doesntExist();
+            } elseif (preg_match('~\Aprocessing/jobs/([0-9]+)/~', $path, $matches) === 1) {
+                $unreferenced = $confirmedMissingJobs[$matches[1]] ??= ProcessingJob::query()->whereKey($matches[1])->doesntExist();
+            } else {
+                continue;
+            }
+
+            if ($unreferenced) {
+                $this->line($path);
+                $count++;
+                $bytes += $file->fileSize() ?? 0;
+            }
+        }
+    }
+
+    $this->info("Unreferenced files: {$count} ({$bytes} bytes)");
+
+    return 0;
+})->purpose('List private storage files without a matching video or analysis record');
 
 Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
     if ($event->command !== 'serve') {

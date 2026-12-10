@@ -87,7 +87,7 @@
                         </li>
                     </template>
                 @elseif ($speciesTracks->isEmpty())
-                    <p class="text-sm text-slate-600">No saved fish tracks for this run.</p>
+                    <p class="text-sm text-slate-600">No fish were counted in this run.</p>
                 @else
                     <ul class="grid max-h-64 min-h-0 content-start gap-2 overflow-y-auto md:max-h-none">
                         @foreach ($speciesTracks as $classLabel => $tracks)

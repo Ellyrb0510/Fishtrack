@@ -1,6 +1,7 @@
 import json
 import logging
 import math
+from itertools import islice
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -15,6 +16,9 @@ from model_loader import ModelLoader
 logger = logging.getLogger(__name__)
 PREVIEW_INTERVAL_SECONDS = 1.0
 PREVIEW_MAX_SIDE = 960
+PREVIEW_TRACK_ID_LIMIT = 12
+UNCLASSIFIED_FISH_LABEL = "unclassified fish"
+COUNTING_METHOD_VERSION = "bytetrack-observations-v2"
 
 
 class InvalidProcessingPath(ValueError):
@@ -26,6 +30,10 @@ class VideoProcessingError(RuntimeError):
 
 
 class VideoProcessingCancelled(VideoProcessingError):
+    pass
+
+
+class IncompleteVideoError(VideoProcessingError):
     pass
 
 
@@ -180,6 +188,7 @@ class VideoProcessor:
 
             try:
                 video_model = self.model_loader.create_tracking_model()
+                tracker = self._create_tracker()
                 class_names = self.model_loader.class_names
             except Exception as exception:
                 logger.exception("Could not prepare the YOLO model for video tracking.")
@@ -189,59 +198,66 @@ class VideoProcessor:
                 int(class_name["class_id"]): str(class_name["name"])
                 for class_name in class_names
             }
+            unclassified_labels = {
+                label for label in class_names_by_id.values()
+                if label.strip().casefold() == UNCLASSIFIED_FISH_LABEL
+            }
+
+            first_timestamp = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000
+            if not math.isfinite(first_timestamp) or first_timestamp < 0:
+                first_timestamp = 0.0
+            timestamp = 0.0
+            previous_annotation = None
+            frames_written = 0
 
             with detections_file_path.open("w", encoding="utf-8", newline="\n") as detections_file:
                 while has_frame:
                     self._check_cancellation(annotated_path.parent)
                     frame_number += 1
+                    previous_timestamp = timestamp
+                    if frame_number > 1:
+                        source_timestamp = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000 - first_timestamp
+                        timestamp = (
+                            source_timestamp if math.isfinite(source_timestamp) and source_timestamp > timestamp
+                            else timestamp + 1 / fps
+                        )
                     try:
-                        results = video_model.track(
+                        results = video_model.predict(
                             frame,
-                            persist=True,
-                            tracker="bytetrack.yaml",
                             conf=confidence_threshold,
                             device=device,
                             verbose=False,
                         )
                         result = results[0].cpu() if results else None
+                        if result is None:
+                            raise VideoProcessingError("The YOLO detector returned no frame result.")
+
+                        boxes = result.boxes
+                        matches = self._track_detections(tracker, boxes, frame)
                     except (RuntimeError, ValueError) as exception:
-                        if device == "cpu":
+                        if device == "cpu" or isinstance(exception, VideoProcessingError):
                             raise
                         raise AcceleratorTrackingError("Accelerated YOLO inference failed.") from exception
 
-                    if result is None:
-                        raise VideoProcessingError("The YOLO tracker returned no frame result.")
-
-                    boxes = result.boxes
                     frame_detections = 0 if boxes is None else len(boxes)
                     if frame_detections > 0:
                         coordinates = boxes.xyxy.tolist()
                         class_ids = boxes.cls.int().tolist()
                         confidences = boxes.conf.tolist()
-                        track_ids = (
-                            boxes.id.int().tolist()
-                            if boxes.id is not None
-                            else [None] * len(class_ids)
-                        )
-
-                        for coordinates_for_box, class_id, confidence, track_id in zip(
-                            coordinates,
-                            class_ids,
-                            confidences,
-                            track_ids,
-                            strict=True,
+                        for index, (coordinates_for_box, class_id, confidence) in enumerate(
+                            zip(coordinates, class_ids, confidences, strict=True)
                         ):
                             class_label = class_names_by_id.get(
                                 int(class_id),
                                 f"Unknown class {class_id}",
                             )
-                            external_track_id = str(track_id) if track_id is not None else None
+                            external_track_id, confirmed = matches.get(index, (None, False))
                             detection = {
                                 "external_track_id": external_track_id,
                                 "class_id": int(class_id),
                                 "class_label": class_label,
                                 "frame_number": frame_number,
-                                "timestamp_seconds": round((frame_number - 1) / fps, 3),
+                                "timestamp_seconds": round(timestamp, 3),
                                 "confidence": round(float(confidence), 5),
                                 "bounding_box": [round(float(value), 2) for value in coordinates_for_box],
                             }
@@ -261,21 +277,41 @@ class VideoProcessor:
                                 )
                                 track["last_frame"] = frame_number
                                 track["detection_count"] += 1
+                                if class_label in unclassified_labels:
+                                    if track.get("last_unclassified_frame") == frame_number:
+                                        continue
+                                    track["last_unclassified_frame"] = frame_number
+
                                 class_counts = track["class_counts"]
                                 class_counts[class_label] = class_counts.get(class_label, 0) + 1
-                                previous_label = track.get("class_label")
-                                tracked_label = max(class_counts, key=class_counts.get)
-                                if tracked_label != previous_label:
+                                if not confirmed:
+                                    continue
+
+                                previous_label = track.get("counted_class_label")
+                                tracked_label = max(
+                                    (
+                                        label for label, count in class_counts.items()
+                                        if label not in unclassified_labels or count >= 2
+                                    ),
+                                    key=class_counts.get,
+                                    default=None,
+                                )
+                                if tracked_label is not None and tracked_label != previous_label:
                                     if previous_label is not None:
                                         previous_ids = track_ids_by_species[previous_label]
                                         previous_ids.remove(external_track_id)
                                         if not previous_ids:
                                             del track_ids_by_species[previous_label]
                                     track_ids_by_species.setdefault(tracked_label, set()).add(external_track_id)
-                                    track["class_label"] = tracked_label
+                                    track["counted_class_label"] = tracked_label
 
-                    annotated_frame = result.plot()
-                    writer.write(annotated_frame)
+                    annotated_frame = self._plot_frame(result, matches)
+                    if previous_annotation is not None:
+                        midpoint = (previous_timestamp + timestamp) / 2
+                        frames_written = self._write_until(
+                            writer, previous_annotation, frames_written, math.ceil(midpoint * fps), annotated_path.parent,
+                        )
+                    previous_annotation = annotated_frame
 
                     current_time = monotonic()
                     if current_time - last_preview_at >= PREVIEW_INTERVAL_SECONDS:
@@ -293,6 +329,12 @@ class VideoProcessor:
 
                     has_frame, frame = capture.read()
 
+            self._check_cancellation(annotated_path.parent)
+            if frame_number < source_frame_count:
+                raise IncompleteVideoError(f"Decoded {frame_number} of {source_frame_count} reported frames.")
+
+            self._write_until(writer, annotated_frame, frames_written, round(timestamp * fps) + 1, annotated_path.parent)
+
             if last_progress_frame != frame_number:
                 self._publish_preview(
                     annotated_path.parent,
@@ -307,13 +349,15 @@ class VideoProcessor:
             self._check_cancellation(annotated_path.parent)
             summarized_tracks = []
             for track in tracks_by_id.values():
+                counted_label = track.get("counted_class_label")
                 summarized_tracks.append(
                     {
                         "external_track_id": track["external_track_id"],
-                        "class_label": track["class_label"],
+                        "class_label": counted_label or max(track["class_counts"], key=track["class_counts"].get),
                         "first_frame": track["first_frame"],
                         "last_frame": track["last_frame"],
                         "detection_count": track["detection_count"],
+                        "is_counted_as_unique": counted_label is not None,
                     }
                 )
 
@@ -325,6 +369,8 @@ class VideoProcessor:
                 "detections_path": detections_path,
                 "frames_processed": frame_number,
                 "source_frame_count": source_frame_count,
+                "model_sha256": self.model_loader.model_sha256,
+                "counting_method_version": COUNTING_METHOD_VERSION,
                 "fps": round(fps, 3),
                 "confidence_threshold": confidence_threshold,
                 "device": str(video_model.device or device),
@@ -341,6 +387,58 @@ class VideoProcessor:
             if not processing_completed or self._stop_requested(annotated_path.parent):
                 annotated_path.unlink(missing_ok=True)
                 detections_file_path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _create_tracker() -> Any:
+        from ultralytics.trackers.byte_tracker import BYTETracker
+        from ultralytics.utils import IterableSimpleNamespace, YAML
+        from ultralytics.utils.checks import check_yaml
+
+        return BYTETracker(IterableSimpleNamespace(**YAML.load(check_yaml("bytetrack.yaml"))))
+
+    @staticmethod
+    def _track_detections(tracker: Any, boxes: Any, frame: ndarray) -> dict[int, tuple[str, bool]]:
+        if boxes is None:
+            return {}
+
+        tracker.update(boxes.numpy(), frame)
+        return {
+            int(track.idx): (str(track.track_id), track.is_activated)
+            for track in tracker.tracked_stracks
+            if track.frame_id == tracker.frame_id
+        }
+
+    @staticmethod
+    def _plot_frame(result: Any, matches: dict[int, tuple[str, bool]]) -> ndarray:
+        if not matches:
+            return result.plot()
+
+        import torch
+
+        untracked_indices = [index for index in range(len(result.boxes)) if index not in matches]
+        annotated = result[untracked_indices].plot() if untracked_indices else result.orig_img
+        tracked = result[list(matches)]
+        boxes = tracked.boxes.data
+        track_ids = boxes.new_tensor([[int(track_id)] for track_id, _ in matches.values()])
+        tracked.update(boxes=torch.cat((boxes[:, :4], track_ids, boxes[:, 4:]), dim=1))
+
+        return tracked.plot(img=annotated)
+
+    def _write_until(
+        self,
+        writer: cv2.VideoWriter,
+        frame: ndarray,
+        frames_written: int,
+        target: int,
+        output_directory: Path,
+    ) -> int:
+        # OpenCV encodes at a fixed frame rate. Sample the closest source annotation on its timeline.
+        for output_frame in range(frames_written, target):
+            if output_frame % 30 == 0:
+                self._check_cancellation(output_directory)
+            writer.write(frame)
+
+        return max(frames_written, target)
 
     def _publish_preview(
         self,
@@ -379,7 +477,11 @@ class VideoProcessor:
                     "frame_detections": frame_detections,
                     "preview_frame": preview_frame,
                     "species_counts": [
-                        {"class_label": label, "count": len(track_ids), "track_ids": sorted(track_ids, key=int)}
+                        {
+                            "class_label": label,
+                            "count": len(track_ids),
+                            "track_ids": sorted(islice(track_ids, PREVIEW_TRACK_ID_LIMIT), key=int),
+                        }
                         for label, track_ids in sorted(track_ids_by_species.items())
                     ],
                 }).encode("utf-8"),

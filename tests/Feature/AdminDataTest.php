@@ -59,8 +59,10 @@ class AdminDataTest extends TestCase
 
         $this->actingAs($administrator)->get(route('admin.data.index', ['linkage' => 'linked']))
             ->assertOk()
-            ->assertViewHasAll(['uploadCount' => 3, 'originalBytes' => 7168, 'reportCount' => 1])
+            ->assertViewHasAll(['uploadCount' => 3, 'originalBytes' => 7168, 'reportCount' => 2])
             ->assertSee('linked-reef.mp4')
+            ->assertViewHas('videos', fn ($videos): bool => $videos->getCollection()
+                ->firstWhere('id', $archivedVideo->id)?->report_count === 1)
             ->assertSee('1 survey · 1 report')
             ->assertSee('archived-reef.mp4')
             ->assertSee('Archived survey data retained')

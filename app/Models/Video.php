@@ -37,7 +37,7 @@ class Video extends Model
     public function retainedMonitoringSessions(): HasMany
     {
         return $this->monitoringSessions()->withTrashed()->where(
-            static fn (Builder $query): Builder => $query->whereNull('deleted_at')->orWhereHas('processingJobs'),
+            static fn (Builder $query): Builder => $query->whereNull('deleted_at')->orWhereHas('processingJobs', fn ($q) => $q->whereNotIn('status', ['failed', 'cancelled'])),
         );
     }
 

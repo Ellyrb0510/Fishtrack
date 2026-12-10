@@ -40,7 +40,7 @@ class VideoProcessorCancellationTests(TestCase):
                 (output / marker).touch()
                 return [result]
 
-            model = Mock(device="cpu", track=Mock(side_effect=request_cancellation))
+            model = Mock(device="cpu", predict=Mock(side_effect=request_cancellation))
             writer = Mock(isOpened=Mock(return_value=True))
 
             def open_writer(*args):
@@ -66,7 +66,7 @@ class VideoProcessorCancellationTests(TestCase):
                 process_video(request)
 
             self.assertEqual(cancelled.exception.status_code, 409)
-            self.assertEqual(model.track.call_count, 1)
+            self.assertEqual(model.predict.call_count, 1)
             capture.release.assert_called_once()
             writer.release.assert_called_once()
             self.assertFalse(annotated.exists())

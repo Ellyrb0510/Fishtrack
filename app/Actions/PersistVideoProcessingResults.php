@@ -26,6 +26,10 @@ class PersistVideoProcessingResults
         if (! is_int($framesProcessed) || $framesProcessed < 1) {
             throw new RuntimeException('The Python service returned an invalid processed frame count.');
         }
+        $sourceFrames = $result['source_frame_count'] ?? null;
+        if (! is_int($sourceFrames) || $sourceFrames < 0 || $framesProcessed < $sourceFrames) {
+            throw new RuntimeException('The processed frames do not cover the reported source footage.');
+        }
 
         $expectedDetections = $result['detection_count'] ?? null;
         $tracks = $result['tracks'] ?? null;
@@ -37,7 +41,7 @@ class PersistVideoProcessingResults
 
         $speciesByLabel = $this->speciesByModelLabel();
         $classSummaries = $this->classSummaries($result['class_names'] ?? [], $speciesByLabel);
-        $trackIds = $this->createTracks($processingJob, $tracks, $speciesByLabel, $classSummaries);
+        $trackIds = $this->createTracks($processingJob, $tracks, $speciesByLabel, $classSummaries, $framesProcessed);
 
         $absoluteDetectionsPath = Storage::disk('local')->path($detectionsPath);
         $detectionsFile = fopen($absoluteDetectionsPath, 'r');
@@ -47,9 +51,19 @@ class PersistVideoProcessingResults
         }
 
         try {
-            $savedDetections = $this->createDetections($processingJob, $detectionsFile, $speciesByLabel, $classSummaries, $trackIds, $framesProcessed);
+            $observedTracks = [];
+            $savedDetections = $this->createDetections($processingJob, $detectionsFile, $speciesByLabel, $classSummaries, $trackIds, $framesProcessed, $observedTracks);
             if ($savedDetections !== $expectedDetections || ! feof($detectionsFile)) {
                 throw new RuntimeException('The detection file did not match the count reported by the Python service.');
+            }
+            foreach ($tracks as $track) {
+                if (($observedTracks[$track['external_track_id']] ?? null) !== [
+                    'count' => $track['detection_count'],
+                    'first' => $track['first_frame'],
+                    'last' => $track['last_frame'],
+                ]) {
+                    throw new RuntimeException('A fish track did not match its linked detections.');
+                }
             }
         } finally {
             fclose($detectionsFile);
@@ -138,7 +152,7 @@ class PersistVideoProcessingResults
      * @param  array<string, array{class_label: string, fish_species_id: int|null, is_unclassified: bool, detection_count: int, estimated_unique_fish: int}>  $classSummaries
      * @return array<string, int>
      */
-    private function createTracks(ProcessingJob $processingJob, array $tracks, array $speciesByLabel, array &$classSummaries): array
+    private function createTracks(ProcessingJob $processingJob, array $tracks, array $speciesByLabel, array &$classSummaries, int $framesProcessed): array
     {
         $trackRows = [];
         $timestamp = now();
@@ -146,12 +160,19 @@ class PersistVideoProcessingResults
         foreach ($tracks as $trackData) {
             if (! is_array($trackData)
                 || ! is_string($trackData['external_track_id'] ?? null)
-                || ! is_string($trackData['class_label'] ?? null)) {
+                || $trackData['external_track_id'] === ''
+                || ! is_string($trackData['class_label'] ?? null)
+                || ! is_bool($trackData['is_counted_as_unique'] ?? true)
+                || ! is_int($trackData['first_frame'] ?? null) || $trackData['first_frame'] < 1
+                || ! is_int($trackData['last_frame'] ?? null) || $trackData['last_frame'] < $trackData['first_frame']
+                || $trackData['last_frame'] > $framesProcessed
+                || ! is_int($trackData['detection_count'] ?? null) || $trackData['detection_count'] < 1) {
                 throw new RuntimeException('The Python service returned an invalid fish track.');
             }
 
             $externalTrackId = $trackData['external_track_id'];
             $classLabel = $this->normalizeClassLabel($trackData['class_label']);
+            $isCountedAsUnique = $trackData['is_counted_as_unique'] ?? true;
             $species = $speciesByLabel[mb_strtolower($classLabel)] ?? null;
             $classSummaries[$classLabel] ??= [
                 'class_label' => $classLabel,
@@ -166,15 +187,17 @@ class PersistVideoProcessingResults
                 'fish_species_id' => $species?->getKey(),
                 'external_track_id' => $externalTrackId,
                 'class_label' => $classLabel,
-                'first_frame' => (int) ($trackData['first_frame'] ?? 0),
-                'last_frame' => (int) ($trackData['last_frame'] ?? 0),
-                'detection_count' => (int) ($trackData['detection_count'] ?? 0),
-                'is_counted_as_unique' => true,
+                'first_frame' => $trackData['first_frame'],
+                'last_frame' => $trackData['last_frame'],
+                'detection_count' => $trackData['detection_count'],
+                'is_counted_as_unique' => $isCountedAsUnique,
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,
             ];
 
-            $classSummaries[$classLabel]['estimated_unique_fish']++;
+            if ($isCountedAsUnique) {
+                $classSummaries[$classLabel]['estimated_unique_fish']++;
+            }
 
             if (count($trackRows) >= 1000) {
                 FishTrack::query()->insert($trackRows);
@@ -194,6 +217,7 @@ class PersistVideoProcessingResults
      * @param  array<string, FishSpecies>  $speciesByLabel
      * @param  array<string, array{class_label: string, fish_species_id: int|null, is_unclassified: bool, detection_count: int, estimated_unique_fish: int}>  $classSummaries
      * @param  array<string, int>  $trackIds
+     * @param  array<string, array{count: int, first: int, last: int}>  $observedTracks
      *
      * @throws JsonException
      */
@@ -204,6 +228,7 @@ class PersistVideoProcessingResults
         array &$classSummaries,
         array $trackIds,
         int $framesProcessed,
+        array &$observedTracks,
     ): int {
         $rows = [];
         $detectionCount = 0;
@@ -243,6 +268,13 @@ class PersistVideoProcessingResults
             ];
             $classSummaries[$classLabel]['detection_count']++;
             $detectionCount++;
+
+            if ($externalTrackId !== null) {
+                $observedTracks[$externalTrackId] ??= ['count' => 0, 'first' => $frameNumber, 'last' => $frameNumber];
+                $observedTracks[$externalTrackId]['count']++;
+                $observedTracks[$externalTrackId]['first'] = min($observedTracks[$externalTrackId]['first'], $frameNumber);
+                $observedTracks[$externalTrackId]['last'] = max($observedTracks[$externalTrackId]['last'], $frameNumber);
+            }
 
             $rows[] = [
                 'processing_job_id' => $processingJob->getKey(),

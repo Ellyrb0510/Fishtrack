@@ -8,20 +8,24 @@
 
     <div class="flex max-w-2xl flex-col gap-5">
         <a href="{{ route('admin.users.index') }}" class="w-fit text-sm font-semibold text-lagoon-700 hover:underline">Back to users</a>
-        <h2 class="text-3xl font-semibold tracking-tight text-slate-950">{{ $account->exists ? 'Edit user' : 'Add user' }}</h2>
 
-        @if ($errors->any())
-            <ul role="alert" class="list-inside list-disc rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        <form method="POST" action="{{ $account->exists ? route('admin.users.update', $account) : route('admin.users.store') }}" class="grid gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <form method="POST" action="{{ $account->exists ? route('admin.users.update', $account) : route('admin.users.store') }}" aria-labelledby="user-form-heading" class="grid gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             @csrf
             @if ($account->exists)
                 @method('PATCH')
+            @endif
+
+            <h2 id="user-form-heading" class="flex items-center gap-3 text-xl font-semibold tracking-tight text-slate-950">
+                @include('admin.card-icon', ['icon' => 'users'])
+                {{ $account->exists ? 'Edit user' : 'Add user' }}
+            </h2>
+
+            @if ($errors->any())
+                <ul role="alert" class="list-inside list-disc rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             @endif
 
             <label class="grid gap-1.5 text-sm font-semibold text-slate-800">Full name

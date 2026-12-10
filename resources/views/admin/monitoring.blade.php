@@ -5,15 +5,17 @@
 
 @section('content')
     <div class="flex flex-col gap-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <h2 class="text-3xl font-semibold tracking-tight text-slate-950">Monitoring records</h2>
-                <p class="mt-2 text-sm text-slate-600">Review survey details, processing history, and reports across accounts.</p>
-            </div>
-            <a href="{{ route('admin.users.index') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Manage users</a>
-        </div>
-
-        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Monitoring sessions">
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="monitoring-records-heading">
+            <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-4 sm:p-5">
+                <div class="flex items-center gap-3">
+                    @include('admin.card-icon', ['icon' => 'surveys'])
+                    <div>
+                        <h2 id="monitoring-records-heading" class="text-xl font-semibold tracking-tight text-slate-950">Monitoring records</h2>
+                        <p class="mt-1 text-sm text-slate-600">Review survey details, processing history, and reports across accounts.</p>
+                    </div>
+                </div>
+                <a href="{{ route('admin.users.index') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Manage users</a>
+            </header>
             <form method="GET" action="{{ route('admin.monitoring.index') }}" class="flex flex-wrap items-end gap-4 border-b border-slate-200 p-4 sm:p-5">
                 <label class="grid min-w-48 flex-1 gap-1 text-sm font-medium text-slate-700">Search sessions
                     <input type="search" name="q" value="{{ $search }}" maxlength="150" placeholder="Session, site, or owner" class="min-h-11 rounded-xl border border-slate-300 px-3">

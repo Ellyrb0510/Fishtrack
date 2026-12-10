@@ -24,6 +24,7 @@ if (panel) {
     };
     let displayedFrame = null;
     let previewBlobUrl = null;
+    let displayedSpecies = null;
 
     cancelForm?.addEventListener('submit', (event) => {
         if (!window.confirm('Cancel this analysis? You can start a new run with the original video.')) {
@@ -78,6 +79,11 @@ if (panel) {
 
     function updateSpeciesCounts(status) {
         const counts = status.species_counts;
+        const speciesKey = JSON.stringify([counts, status.frames_processed > 0]);
+        if (speciesKey === displayedSpecies) {
+            return;
+        }
+        displayedSpecies = speciesKey;
         const hasCounts = Array.isArray(counts) && counts.length > 0;
         speciesList.hidden = !hasCounts;
         speciesEmpty.hidden = hasCounts;
@@ -98,9 +104,12 @@ if (panel) {
             const row = speciesRow.content.firstElementChild.cloneNode(true);
             row.querySelector('[data-preview-species-label]').textContent = class_label;
             row.querySelector('[data-preview-species-count]').textContent = numberFormat.format(count);
-            row.querySelector('[data-preview-track-ids]').textContent = Array.isArray(track_ids)
-                ? 'Track IDs ' + track_ids.map((id) => '#' + id).join(', ')
-                : 'Track IDs unavailable for this run.';
+            const trackLabel = row.querySelector('[data-preview-track-ids]');
+            trackLabel.hidden = !Array.isArray(track_ids);
+            if (Array.isArray(track_ids)) {
+                const heading = track_ids.length < count ? 'Sample track IDs ' : 'Track IDs ';
+                trackLabel.textContent = heading + track_ids.map((id) => '#' + id).join(', ');
+            }
 
             return row;
         });

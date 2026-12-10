@@ -261,9 +261,11 @@ class ProcessingJobController extends Controller
             $trackIds = $row['track_ids'] ?? null;
             if (is_array($trackIds)
                 && array_is_list($trackIds)
-                && count($trackIds) === $row['count']
-                && array_all($trackIds, static fn (mixed $id): bool => is_string($id) && ctype_digit($id))) {
-                $species['track_ids'] = $trackIds;
+                && count($trackIds) <= $row['count']) {
+                $sample = array_slice($trackIds, 0, 12);
+                if ($sample !== [] && array_all($sample, static fn (mixed $id): bool => is_string($id) && ctype_digit($id))) {
+                    $species['track_ids'] = $sample;
+                }
             }
 
             $speciesCounts[] = $species;

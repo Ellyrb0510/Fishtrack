@@ -23,13 +23,8 @@ class AdminDataController extends Controller
 
         $totals = Video::query()->selectRaw('count(*) as upload_count, coalesce(sum(file_size), 0) as original_bytes')->firstOrFail();
 
-        $videos = Video::query()
+        $query = Video::query()
             ->with('user:id,name')
-            ->withCount([
-                'monitoringSessions',
-                'monitoringSessions as report_count' => static fn (Builder $sessions): Builder => $sessions->whereHas('latestCompletedProcessingJob'),
-            ])
-            ->withExists('retainedMonitoringSessions')
             ->when($search !== '', static function (Builder $videos) use ($search): void {
                 $videos->where(static function (Builder $videos) use ($search): void {
                     $videos->whereLike('original_filename', '%'.$search.'%')
@@ -38,15 +33,19 @@ class AdminDataController extends Controller
             })
             ->when($linkage === 'linked', static fn (Builder $videos): Builder => $videos->has('retainedMonitoringSessions'))
             ->when($linkage === 'unlinked', static fn (Builder $videos): Builder => $videos->doesntHave('retainedMonitoringSessions'))
-            ->latest('id')
-            ->paginate(12)
-            ->withQueryString();
+            ->latest('id');
+        $videos = ($search === '' ? $query->paginate(12) : $query->simplePaginate(12))->withQueryString();
+        $videos->getCollection()->loadCount([
+            'monitoringSessions as active_survey_count',
+            'retainedMonitoringSessions as monitoring_sessions_count',
+            'retainedMonitoringSessions as report_count' => static fn (Builder $sessions): Builder => $sessions->whereHas('latestCompletedProcessingJob'),
+        ]);
 
         return view('admin.data', [
             'videos' => $videos,
             'uploadCount' => (int) $totals->upload_count,
             'originalBytes' => (int) $totals->original_bytes,
-            'reportCount' => MonitoringSession::query()->whereHas('latestCompletedProcessingJob')->count(),
+            'reportCount' => MonitoringSession::withTrashed()->whereHas('latestCompletedProcessingJob')->count(),
             'search' => $search,
             'linkage' => $linkage,
         ]);

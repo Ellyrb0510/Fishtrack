@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\InterpretBiodiversity;
 use App\Models\AbundanceResult;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
@@ -16,7 +17,7 @@ class DashboardController extends Controller
     /**
      * Handle the incoming request.
      */
-    public function __invoke(Request $request): View|RedirectResponse
+    public function __invoke(Request $request, InterpretBiodiversity $interpretBiodiversity): View|RedirectResponse
     {
         $user = $request->user();
         $showsAllSurveys = $user->isAdministrator();
@@ -75,26 +76,25 @@ class DashboardController extends Controller
             ->whereHas('latestCompletedProcessingJob', static fn (Builder $query): Builder => $query
                 ->whereIn('processing_jobs.id', $latestCompletedRuns))
             ->with(['latestCompletedProcessingJob' => static fn ($relation) => $relation
-                ->with('biodiversityResult')
-                ->withSum('abundanceResults', 'estimated_unique_fish')])
+                ->with(InterpretBiodiversity::RESULT_RELATIONS)])
             ->orderByDesc('survey_date')
             ->latest('id')
             ->limit(10)
             ->get();
 
         $abundanceBySession = $completedSurveys->reverse()
-            ->map(static function (MonitoringSession $session): array {
+            ->map(static function (MonitoringSession $session) use ($interpretBiodiversity): array {
                 $run = $session->latestCompletedProcessingJob;
-                $biodiversity = $run->biodiversityResult;
+                $metrics = $interpretBiodiversity->validatedResults($run);
 
                 return [
                     'id' => $session->getKey(),
                     'label' => $session->title,
                     'date' => $session->survey_date?->format('M j, Y'),
-                    'count' => (int) $run->abundance_results_sum_estimated_unique_fish,
-                    'richness' => $biodiversity?->observed_species_richness,
-                    'shannon' => $biodiversity?->classified_fish_count > 0 ? (float) $biodiversity->shannon_index : null,
-                    'evenness' => $biodiversity?->species_evenness === null ? null : (float) $biodiversity->species_evenness,
+                    'count' => (int) $run->abundanceResults->sum('estimated_unique_fish'),
+                    'richness' => $metrics['richness'] ?? null,
+                    'shannon' => $metrics['shannon'] ?? null,
+                    'evenness' => $metrics['evenness'] ?? null,
                 ];
             });
 

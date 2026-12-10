@@ -107,7 +107,7 @@ class VideoController extends Controller
                     return true;
                 }
 
-                if ($lockedVideo->retainedMonitoringSessions()->exists()) {
+                if ($lockedVideo->retainedMonitoringSessions()->lockForUpdate()->exists()) {
                     return false;
                 }
 
@@ -167,8 +167,20 @@ class VideoController extends Controller
             return response()->json(['status' => 'failed'], 503);
         }
 
-        if ($response->successful() && in_array($response->json('status'), ['preparing', 'ready'], true)) {
-            return response()->json(['status' => 'preparing'], 202);
+        if ($response->successful()) {
+            $status = $response->json('status');
+            if ($status === 'ready' && $disk->exists($video->storage_path.'.browser.webm')) {
+                return response()->json([
+                    'status' => 'ready',
+                    'url' => route('videos.preview', ['video' => $video, 'variant' => 'browser']),
+                ]);
+            }
+            if (in_array($status, ['preparing', 'ready', 'busy'], true)) {
+                return response()->json([
+                    'status' => $status === 'busy' ? 'busy' : 'preparing',
+                    'retry_after_seconds' => $status === 'busy' ? 5 : 2,
+                ], 202);
+            }
         }
 
         return response()->json(['status' => 'failed'], 422);

@@ -5,6 +5,7 @@
 
 @section('content')
     @php($modelIsLoaded = ($modelStatus['load_status'] ?? null) === 'loaded')
+    @php($speciesPhotos = config('model-species', []))
 
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-8">
         <header class="flex flex-col gap-2">
@@ -117,17 +118,29 @@
             @if ($modelClasses->isNotEmpty())
                 <ul class="grid gap-px bg-slate-100 sm:grid-cols-2 xl:grid-cols-3">
                     @foreach ($modelClasses as $modelClass)
+                        @php($species = $modelClass['species'])
+                        @php($photoSlug = \Illuminate\Support\Str::slug($modelClass['name']))
+                        @php($speciesPhoto = $speciesPhotos[$photoSlug] ?? null)
                         <li class="flex min-h-28 flex-col gap-2 bg-white p-5">
-                            <div class="flex items-start justify-between gap-3">
-                                <h4 class="text-sm font-semibold text-slate-900">{{ $modelClass['species']?->name ?? $modelClass['name'] }}</h4>
-                                <span class="shrink-0 rounded-full bg-lagoon-50 px-2 py-1 text-[10px] font-bold text-lagoon-800">Class {{ $modelClass['class_id'] }}</span>
+                            <div class="flex items-start gap-3">
+                                @if ($speciesPhoto)
+                                    <img src="{{ asset('model-species/'.$photoSlug.'.jpg') }}" alt="{{ $speciesPhoto['scientific_name'] }}" width="96" height="64" loading="lazy" decoding="async" class="h-16 w-24 shrink-0 rounded-lg bg-slate-100 object-contain">
+                                @else
+                                    <span aria-hidden="true" class="grid h-16 w-24 shrink-0 place-items-center rounded-lg bg-slate-100 text-2xl grayscale">🐟</span>
+                                @endif
+                                <div class="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                                    <div class="min-w-0">
+                                        <h4 class="wrap-anywhere text-sm font-semibold text-slate-900">{{ $species?->name ?? $modelClass['name'] }}</h4>
+                                        @if ($species?->scientific_name)
+                                            <p class="wrap-anywhere text-xs italic text-slate-500">{{ $species->scientific_name }}</p>
+                                        @endif
+                                    </div>
+                                    <span class="shrink-0 rounded-full bg-lagoon-50 px-2 py-1 text-[10px] font-bold text-lagoon-800">Class {{ $modelClass['class_id'] }}</span>
+                                </div>
                             </div>
-                            @if ($modelClass['species']?->scientific_name)
-                                <p class="text-xs italic text-slate-500">{{ $modelClass['species']->scientific_name }}</p>
-                            @endif
-                            @if ($modelClass['species']?->description)
-                                <p class="text-xs leading-5 text-slate-600">{{ $modelClass['species']->description }}</p>
-                            @elseif ($modelClass['species']?->is_unclassified)
+                            @if ($species?->description)
+                                <p class="text-xs leading-5 text-slate-600">{{ $species->description }}</p>
+                            @elseif ($species?->is_unclassified)
                                 <p class="text-xs leading-5 text-slate-600">Fish detected by the model without a supported species-level label.</p>
                             @else
                                 <p class="text-xs leading-5 text-slate-500">No additional species notes are configured.</p>
@@ -135,6 +148,23 @@
                         </li>
                     @endforeach
                 </ul>
+
+                <details class="border-t border-slate-100 px-5 py-4 text-xs leading-5 text-slate-600 sm:px-6">
+                    <summary class="w-fit cursor-pointer font-semibold text-lagoon-700">Fish photo credits</summary>
+                    <ul class="mt-2 grid gap-1.5">
+                        @foreach ($speciesPhotos as $photo)
+                            <li>
+                                <a href="{{ $photo['source_url'] }}" class="font-medium text-lagoon-700 underline"><i>{{ $photo['scientific_name'] }}</i></a>
+                                by {{ $photo['author'] }} ·
+                                @if ($photo['license_url'])
+                                    <a href="{{ $photo['license_url'] }}" class="text-lagoon-700 underline">{{ $photo['license'] }}</a>
+                                @else
+                                    {{ $photo['license'] }}
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </details>
             @else
                 <p class="px-5 py-8 text-sm leading-6 text-slate-500 sm:px-6">Supported classes are currently unavailable.</p>
             @endif

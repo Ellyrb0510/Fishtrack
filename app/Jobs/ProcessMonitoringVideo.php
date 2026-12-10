@@ -8,11 +8,13 @@ use App\Models\ProcessingJob as ProcessingJobModel;
 use App\Models\Video;
 use App\Notifications\VideoProcessingComplete;
 use App\Notifications\VideoProcessingFailed;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
@@ -23,7 +25,13 @@ class ProcessMonitoringVideo implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 86340;
+    public const TimeoutSeconds = 82800;
+
+    public const HeartbeatIntervalSeconds = 20;
+
+    public const StaleAfterMinutes = 5;
+
+    public int $timeout = self::TimeoutSeconds;
 
     public function __construct(public int $processingJobId) {}
 
@@ -78,9 +86,19 @@ class ProcessMonitoringVideo implements ShouldQueue
         $annotatedVideoPath = 'processing/jobs/'.$processingJob->getKey().'/annotated.webm';
         $disk->delete([$detectionsPath, $annotatedVideoPath]);
 
+        $lastHeartbeat = hrtime(true);
         $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
             ->connectTimeout(5)
-            ->timeout((int) config('services.fishtrack_python.processing_timeout', 86300))
+            ->timeout((int) config('services.fishtrack_python.processing_timeout'))
+            ->withOptions([
+                'progress' => static function () use ($processingJob, &$lastHeartbeat): void {
+                    $currentTime = hrtime(true);
+                    if ($currentTime - $lastHeartbeat >= self::HeartbeatIntervalSeconds * 1_000_000_000) {
+                        ProcessingJobModel::query()->whereKey($processingJob->getKey())->where('status', 'processing')->touch();
+                        $lastHeartbeat = $currentTime;
+                    }
+                },
+            ])
             ->acceptJson()
             ->post('/process', [
                 'video_path' => $video->storage_path,
@@ -110,9 +128,14 @@ class ProcessMonitoringVideo implements ShouldQueue
             }
 
             $result = $response->throw()->json();
+            $countingMethodVersion = $result['counting_method_version'] ?? null;
             if (! is_array($result)
                 || ($result['annotated_video_path'] ?? null) !== $annotatedVideoPath
                 || ($result['detections_path'] ?? null) !== $detectionsPath
+                || ! is_string($result['model_sha256'] ?? null)
+                || preg_match('/\A[0-9a-f]{64}\z/', $result['model_sha256']) !== 1
+                || ($countingMethodVersion !== null && (! is_string($countingMethodVersion)
+                    || preg_match('/\A[a-z0-9-]{1,64}\z/', $countingMethodVersion) !== 1))
                 || ! $disk->exists($annotatedVideoPath)
                 || $disk->size($annotatedVideoPath) === 0
                 || ! $disk->exists($detectionsPath)) {
@@ -121,14 +144,25 @@ class ProcessMonitoringVideo implements ShouldQueue
 
             $persistResults->handle($job, $result, $detectionsPath);
 
-            $job->update([
+            $completion = [
                 'status' => 'completed',
                 'progress' => 100,
                 'confidence_threshold' => $result['confidence_threshold'] ?? $job->confidence_threshold,
+                'model_sha256' => $result['model_sha256'],
+                'frames_processed' => $result['frames_processed'],
+                'source_frame_count' => $result['source_frame_count'] ?: null,
                 'annotated_video_path' => $annotatedVideoPath,
                 'error_message' => null,
                 'completed_at' => now(),
-            ]);
+            ];
+            if ($countingMethodVersion !== null) {
+                if (Schema::hasColumn('processing_jobs', 'counting_method_version')) {
+                    $completion['counting_method_version'] = $countingMethodVersion;
+                } elseif (! $disk->put($job->countingMethodPath(), $countingMethodVersion)) {
+                    throw new RuntimeException('The analysis counting method could not be stored.');
+                }
+            }
+            $job->update($completion);
             $video->update(['processing_status' => 'processed']);
             $monitoringSession->update(['status' => 'completed']);
 
@@ -147,14 +181,25 @@ class ProcessMonitoringVideo implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        $disk = Storage::disk('local');
-        $errorMessage = $exception instanceof RequestException
-            && $exception->response->status() === 503
-            && $exception->response->json('detail.code') === 'analysis_memory_exhausted'
-                ? 'The analysis server ran out of memory. Try again when more memory is available.'
-                : 'The model could not process this video. Check that the Python service is running and the video plays, then start a new run.';
+        $serviceError = $exception instanceof RequestException ? $exception->response->json('detail.code') : null;
+        $errorMessage = match ($serviceError) {
+            'incomplete_video' => 'The video ended before its reported frame count. Check the original recording and upload a complete copy.',
+            'analysis_memory_exhausted' => 'The analysis server ran out of memory. Try again when more memory is available.',
+            default => 'The model could not process this video. Check that the Python service is running and the video plays, then start a new run.',
+        };
 
-        $processingJob = DB::transaction(function () use ($disk, $errorMessage): ?ProcessingJobModel {
+        $this->failRun($errorMessage);
+    }
+
+    public function recoverIfStale(CarbonInterface $staleBefore): bool
+    {
+        return $this->failRun('The analysis worker stopped responding. Start a new run to analyze this video.', $staleBefore);
+    }
+
+    private function failRun(string $errorMessage, ?CarbonInterface $staleBefore = null): bool
+    {
+        $disk = Storage::disk('local');
+        $processingJob = DB::transaction(function () use ($disk, $errorMessage, $staleBefore): ?ProcessingJobModel {
             $job = ProcessingJobModel::query()
                 ->with('monitoringSession.video')
                 ->lockForUpdate()
@@ -163,11 +208,18 @@ class ProcessMonitoringVideo implements ShouldQueue
             if (! $job instanceof ProcessingJobModel || ! in_array($job->status, ['queued', 'processing'], true)) {
                 return null;
             }
+            if ($staleBefore !== null && ($job->status !== 'processing' || $job->updated_at?->greaterThan($staleBefore))) {
+                return null;
+            }
 
             if ($disk->exists($job->cancellationPath())) {
                 $job->markCancelled();
 
                 return null;
+            }
+
+            if ($job->started_at !== null && ! $disk->put($job->stopPath(), 'failed')) {
+                report(new RuntimeException('Could not signal Python to stop failed run '.$job->getKey().'.'));
             }
 
             $job->fishDetections()->delete();
@@ -196,26 +248,21 @@ class ProcessMonitoringVideo implements ShouldQueue
         }, attempts: 3);
 
         if ($processingJob === null) {
-            return;
-        }
-
-        if ($processingJob->started_at !== null) {
-            $stopPath = 'processing/jobs/'.$processingJob->getKey().'/stop.requested';
-
-            if (! $disk->put($stopPath, 'failed')) {
-                report(new RuntimeException('Could not signal Python to stop failed run '.$processingJob->getKey().'.'));
-            }
+            return false;
         }
 
         $disk->delete([
             'processing/jobs/'.$processingJob->getKey().'/detections.jsonl',
             'processing/jobs/'.$processingJob->getKey().'/annotated.mp4',
             'processing/jobs/'.$processingJob->getKey().'/annotated.webm',
+            $processingJob->countingMethodPath(),
         ]);
 
         $monitoringSession = $processingJob->monitoringSession;
         if ($monitoringSession instanceof MonitoringSession) {
             rescue(static fn () => $monitoringSession->user->notifyNow(new VideoProcessingFailed($processingJob, $monitoringSession)));
         }
+
+        return true;
     }
 }

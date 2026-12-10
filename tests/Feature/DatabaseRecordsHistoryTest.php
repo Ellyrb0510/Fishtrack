@@ -43,7 +43,13 @@ class DatabaseRecordsHistoryTest extends TestCase
         $this->seed(FishSpeciesSeeder::class);
         $this->seed(FishSpeciesSeeder::class);
 
-        $this->assertDatabaseCount('fish_species', 7);
+        $this->assertDatabaseCount('fish_species', 11);
+        $this->assertDatabaseHas('fish_species', [
+            'name' => 'Blue-barred Parrotfish',
+            'slug' => 'blue-barred-parrotfish',
+            'model_class_name' => 'Blue-barred parrotfish',
+            'is_unclassified' => false,
+        ]);
         $this->assertDatabaseHas('fish_species', [
             'name' => 'Spiny Chromis',
             'slug' => 'spiny-chromis',

@@ -6,10 +6,11 @@ use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 
 class InterpretBiodiversity
 {
-    private const RESULT_RELATIONS = ['abundanceResults.fishSpecies', 'biodiversityResult'];
+    public const RESULT_RELATIONS = ['abundanceResults.fishSpecies', 'biodiversityResult'];
 
     /**
      * @return array{
@@ -167,7 +168,12 @@ class InterpretBiodiversity
     private function compareWithPreviousSurvey(MonitoringSession $survey, ProcessingJob $run, array $current): ?array
     {
         if (blank($survey->sampling_protocol) || $survey->sampling_effort_seconds < 1
-            || $survey->survey_date === null || $run->confidence_threshold === null) {
+            || $survey->survey_date === null || $run->confidence_threshold === null || $run->model_sha256 === null) {
+            return null;
+        }
+
+        $countingMethod = $this->countingMethod($run);
+        if ($countingMethod === null) {
             return null;
         }
 
@@ -180,14 +186,18 @@ class InterpretBiodiversity
             ->where('video_id', '!=', $survey->video_id)
             ->where(static fn (Builder $query): Builder => $query->where('survey_date', '<', $date)
                 ->orWhere(static fn (Builder $sameDate): Builder => $sameDate->where('survey_date', $date)->where('id', '<', $survey->getKey())))
-            ->whereHas('latestCompletedProcessingJob', static fn (Builder $query): Builder => $query->where('confidence_threshold', $run->confidence_threshold))
+            ->whereHas('latestCompletedProcessingJob', static fn (Builder $query): Builder => $query
+                ->where('confidence_threshold', $run->confidence_threshold)
+                ->where('model_sha256', $run->model_sha256))
             ->with('latestCompletedProcessingJob', static fn ($relation) => $relation->with(self::RESULT_RELATIONS))
             ->orderByDesc('survey_date')
             ->orderByDesc('id');
 
         foreach ($candidates->lazy() as $reference) {
             $previousRun = $reference->latestCompletedProcessingJob;
-            if ($previousRun?->confidence_threshold !== $run->confidence_threshold) {
+            if ($previousRun?->confidence_threshold !== $run->confidence_threshold
+                || $previousRun->model_sha256 !== $run->model_sha256
+                || $this->countingMethod($previousRun) !== $countingMethod) {
                 continue;
             }
 
@@ -206,6 +216,14 @@ class InterpretBiodiversity
         }
 
         return null;
+    }
+
+    private function countingMethod(ProcessingJob $run): ?string
+    {
+        $version = $run->getRawOriginal('counting_method_version')
+            ?? Storage::disk('local')->get($run->countingMethodPath());
+
+        return is_string($version) && preg_match('/\A[a-z0-9-]{1,64}\z/', $version) === 1 ? $version : null;
     }
 
     /**

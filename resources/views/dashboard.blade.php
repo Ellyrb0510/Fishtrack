@@ -117,7 +117,7 @@
                 </article>
             </div>
 
-            <p class="text-xs leading-5 text-slate-500">Totals use the latest completed model run for each survey. The same fish can appear in more than one survey.</p>
+            <p class="text-xs leading-5 text-slate-500">Fish estimates count each uploaded video once, using its latest completed model run across all its surveys. The same fish can appear in more than one video.</p>
         </section>
 
         <section id="analytics" class="flex scroll-mt-24 flex-col gap-5" aria-labelledby="charts-heading">
@@ -175,7 +175,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="flex flex-col gap-1">
                             <h3 class="text-sm font-semibold text-slate-900">{{ $abundanceBySession->isNotEmpty() ? 'Survey comparison' : 'Abundance by session' }}</h3>
-                            <p class="text-xs leading-5 text-slate-500">Up to 10 recent surveys with completed model runs.</p>
+                            <p class="text-xs leading-5 text-slate-500">Up to 10 recent surveys, using one completed run per uploaded video.</p>
                         </div>
                         @if ($abundanceBySession->isNotEmpty())
                             <label data-dashboard-chart-control hidden class="flex items-center gap-2 text-xs font-medium text-slate-600">

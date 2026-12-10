@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\ProcessMonitoringVideo;
+
 return [
 
     /*
@@ -37,7 +39,10 @@ return [
 
     'fishtrack_python' => [
         'url' => env('FISHTRACK_PYTHON_URL', 'http://127.0.0.1:8100'),
-        'processing_timeout' => (int) env('FISHTRACK_PYTHON_PROCESSING_TIMEOUT', 86300),
+        'processing_timeout' => max(1, min(
+            (int) env('FISHTRACK_PYTHON_PROCESSING_TIMEOUT', 81900),
+            ProcessMonitoringVideo::TimeoutSeconds - 900,
+        )),
     ],
 
 ];

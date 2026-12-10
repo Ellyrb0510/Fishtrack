@@ -67,6 +67,8 @@ return [
 
     'timezone' => 'UTC',
 
+    'survey_timezone' => env('FISHTRACK_SURVEY_TIMEZONE', 'Asia/Manila'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

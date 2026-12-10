@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['monitoring_session_id', 'processing_mode', 'status', 'progress', 'confidence_threshold', 'annotated_video_path', 'error_message', 'started_at', 'completed_at'])]
+#[Fillable(['monitoring_session_id', 'processing_mode', 'status', 'progress', 'confidence_threshold', 'model_sha256', 'counting_method_version', 'frames_processed', 'source_frame_count', 'annotated_video_path', 'error_message', 'started_at', 'completed_at'])]
 #[Hidden(['annotated_video_path'])]
 class ProcessingJob extends Model
 {
@@ -60,6 +60,16 @@ class ProcessingJob extends Model
         return 'processing/jobs/'.$this->getKey().'/cancel.requested';
     }
 
+    public function stopPath(): string
+    {
+        return 'processing/jobs/'.$this->getKey().'/stop.requested';
+    }
+
+    public function countingMethodPath(): string
+    {
+        return 'processing/jobs/'.$this->getKey().'/counting-method.txt';
+    }
+
     /** Finalize cancellation while holding the run's row lock. */
     public function markCancelled(): void
     {
@@ -91,6 +101,8 @@ class ProcessingJob extends Model
     {
         return [
             'progress' => 'integer',
+            'frames_processed' => 'integer',
+            'source_frame_count' => 'integer',
             'confidence_threshold' => 'decimal:3',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',

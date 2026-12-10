@@ -152,7 +152,7 @@
                         </div>
                         <div>
                             <dt class="text-xs text-slate-500">Run completed</dt>
-                            <dd class="mt-1 font-medium text-slate-800">{{ $processingJob->completed_at?->format('M j, Y g:i A') ?? 'Date unavailable' }}</dd>
+                            <dd class="mt-1 font-medium text-slate-800">{{ $processingJob->completed_at?->copy()->setTimezone(config('app.survey_timezone'))->format('M j, Y g:i A P') ?? 'Date unavailable' }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs text-slate-500">Model confidence threshold</dt>
@@ -161,6 +161,22 @@
                         <div>
                             <dt class="text-xs text-slate-500">Processing method</dt>
                             <dd class="mt-1 font-medium text-slate-800">YOLO with ByteTrack</dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="text-xs text-slate-500">Video coverage</dt>
+                            <dd class="mt-1 font-medium text-slate-800">
+                                @if ($processingJob->frames_processed === null)
+                                    Not recorded
+                                @elseif ($processingJob->source_frame_count === null)
+                                    {{ number_format($processingJob->frames_processed) }} frames decoded. The source frame total is unknown.
+                                @else
+                                    {{ number_format($processingJob->frames_processed) }} frames decoded ({{ number_format($processingJob->source_frame_count) }} reported by the source).
+                                @endif
+                            </dd>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <dt class="text-xs text-slate-500">Model checkpoint (SHA-256)</dt>
+                            <dd class="mt-1 break-all text-xs text-slate-800">{{ $processingJob->model_sha256 ?? 'Not recorded' }}</dd>
                         </div>
                     </dl>
                 </article>

@@ -20,16 +20,22 @@
             <p role="status" class="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{{ session('status') }}</p>
         @endif
 
-        <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            @foreach (['Total users' => $counts->total, 'Active' => $counts->active, 'Inactive' => $counts->total - $counts->active, 'Admins' => $counts->administrators] as $label => $count)
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-                    <dt class="text-sm font-medium text-slate-600">{{ $label }}</dt>
-                    <dd class="mt-2 text-2xl font-semibold tabular-nums text-slate-950">{{ number_format($count) }}</dd>
-                </div>
+        <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="User account summary">
+            @foreach ([
+                ['Total users', $counts->total, 'users'],
+                ['Active', $counts->active, 'active'],
+                ['Inactive', $counts->total - $counts->active, 'inactive'],
+                ['Admins', $counts->administrators, 'shield'],
+            ] as [$label, $count, $icon])
+                @include('admin.metric-card', ['value' => number_format($count)])
             @endforeach
         </dl>
 
-        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="User accounts">
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="user-accounts-heading">
+            <h2 id="user-accounts-heading" class="flex items-center gap-3 border-b border-slate-100 p-4 text-base font-semibold text-slate-900 sm:px-5">
+                @include('admin.card-icon', ['icon' => 'users'])
+                User accounts
+            </h2>
             <form method="GET" action="{{ route('admin.users.index') }}" class="grid gap-3 border-b border-slate-200 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,2fr)_1fr_1fr_auto] xl:items-end sm:p-5">
                 <label class="grid gap-1 text-sm font-medium text-slate-700">Search users
                     <input type="search" name="q" value="{{ $search }}" maxlength="150" placeholder="Name or email" class="min-h-11 rounded-xl border border-slate-300 px-3">

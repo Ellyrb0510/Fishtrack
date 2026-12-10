@@ -1,4 +1,5 @@
 from copy import deepcopy
+from hashlib import file_digest
 import logging
 import os
 from pathlib import Path
@@ -28,6 +29,7 @@ class ModelLoader:
 
         self.model_path = configured_path.resolve()
         self.model: Any | None = None
+        self.model_sha256: str | None = None
         self.device = "cpu"
         self.class_names: list[dict[str, int | str]] = []
         self.error: str | None = None
@@ -43,6 +45,7 @@ class ModelLoader:
 
     def load(self) -> None:
         self.model = None
+        self.model_sha256 = None
         self.device = "cpu"
         self.class_names = []
         self.error = self.configuration_error
@@ -62,7 +65,14 @@ class ModelLoader:
             return
 
         try:
-            model = YOLO(str(self.model_path))
+            with self.model_path.open("rb") as checkpoint:
+                before = os.fstat(checkpoint.fileno())
+                model_sha256 = file_digest(checkpoint, "sha256").hexdigest()
+                model = YOLO(str(self.model_path))
+                after = self.model_path.stat()
+                if (not os.path.samestat(before, after) or before.st_size != after.st_size
+                        or before.st_mtime_ns != after.st_mtime_ns):
+                    raise ValueError("The model checkpoint changed during loading.")
             class_names = self._normalize_class_names(model.names)
         except Exception:
             logger.exception("Could not load the configured YOLO model file.")
@@ -70,6 +80,7 @@ class ModelLoader:
             return
 
         self.model = model
+        self.model_sha256 = model_sha256
         self.class_names = class_names
         self.device = self._select_device(torch)
         logger.info("FishTrack selected %s for YOLO inference.", self.device)
@@ -96,6 +107,7 @@ class ModelLoader:
             "availability": "available" if is_available else "missing",
             "load_status": load_status,
             "model_file": self.model_path.name,
+            "model_sha256": self.model_sha256,
             "device": self.device if self.model is not None else None,
             "confidence_threshold": self.confidence_threshold,
             "class_count": len(self.class_names),

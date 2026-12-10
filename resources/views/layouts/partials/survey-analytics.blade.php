@@ -117,7 +117,7 @@
             @if ($comparison)
                 <p>Differences describe the two recorded samples at the precision shown. Reef-wide or statistically significant change requires further analysis.</p>
             @else
-                <p>A comparison is available when there is an earlier completed survey with matching documented protocol, sampling effort, site, and model confidence threshold.</p>
+                <p>A comparison is available when there is an earlier completed survey at the same site with the same sampling protocol, effort, recorded model checkpoint, and confidence threshold.</p>
             @endif
         </div>
     @endif

@@ -71,7 +71,7 @@
                             </div>
                             <div class="flex flex-col gap-1.5">
                                 <label for="survey_date" class="text-xs font-semibold text-slate-700">Survey date</label>
-                                <input id="survey_date" name="survey_date" type="date" value="{{ old('survey_date', now()->toDateString()) }}" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                                <input id="survey_date" name="survey_date" type="date" value="{{ old('survey_date', now(config('app.survey_timezone'))->toDateString()) }}" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
                                 @error('survey_date')
                                     <p class="text-xs text-rose-700">{{ $message }}</p>
                                 @enderror

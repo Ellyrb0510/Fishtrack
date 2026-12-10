@@ -18,14 +18,22 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ProcessMonitoringVideoTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_python_results_are_saved_with_a_legacy_species_cache_entry(): void
-    {
+    #[TestWith([3, 3, [], 1])]
+    #[TestWith([0, null, [], 1])]
+    #[TestWith([3, 3, ['is_counted_as_unique' => false], 0])]
+    public function test_python_results_are_saved_with_a_legacy_species_cache_entry(
+        int $reportedFrames,
+        ?int $storedFrameCount,
+        array $unclassifiedTrackFields,
+        int $estimatedUnclassifiedFish,
+    ): void {
         config(['queue.default' => 'database', 'cache.default' => 'database']);
         Storage::fake('local');
         $user = User::factory()->create();
@@ -107,12 +115,13 @@ class ProcessMonitoringVideoTest extends TestCase
                 'first_frame' => 2,
                 'last_frame' => 2,
                 'detection_count' => 1,
+                ...$unclassifiedTrackFields,
             ],
         ];
 
         Http::preventStrayRequests();
         Http::fake([
-            '*127.0.0.1:8100/process' => function (Request $request) use ($detections, $detectionsPath, $annotatedVideoPath, $tracks) {
+            '*127.0.0.1:8100/process' => function (Request $request) use ($detections, $detectionsPath, $annotatedVideoPath, $tracks, $reportedFrames) {
                 Storage::disk('local')->put($annotatedVideoPath, 'annotated video');
                 Storage::disk('local')->put(
                     $detectionsPath,
@@ -130,7 +139,9 @@ class ProcessMonitoringVideoTest extends TestCase
                     'annotated_video_path' => $annotatedVideoPath,
                     'detections_path' => $detectionsPath,
                     'frames_processed' => 3,
-                    'source_frame_count' => 3,
+                    'source_frame_count' => $reportedFrames,
+                    'model_sha256' => hash('sha256', 'reef model'),
+                    'counting_method_version' => 'bytetrack-observations-v2',
                     'fps' => 30.0,
                     'detection_count' => count($detections),
                     'track_count' => count($tracks),
@@ -153,6 +164,10 @@ class ProcessMonitoringVideoTest extends TestCase
             'status' => 'completed',
             'progress' => 100,
             'annotated_video_path' => $annotatedVideoPath,
+            'model_sha256' => hash('sha256', 'reef model'),
+            'counting_method_version' => 'bytetrack-observations-v2',
+            'frames_processed' => 3,
+            'source_frame_count' => $storedFrameCount,
         ]);
         $this->assertDatabaseHas('videos', [
             'id' => $video->id,
@@ -172,6 +187,7 @@ class ProcessMonitoringVideoTest extends TestCase
             'processing_job_id' => $processingJob->id,
             'external_track_id' => '3',
             'fish_species_id' => $unclassifiedFish->id,
+            'is_counted_as_unique' => $estimatedUnclassifiedFish === 1,
         ]);
         $this->assertDatabaseCount('fish_detections', 4);
         $this->assertDatabaseHas('fish_detections', [
@@ -191,7 +207,7 @@ class ProcessMonitoringVideoTest extends TestCase
             'processing_job_id' => $processingJob->id,
             'class_label' => 'Unclassified Fish',
             'detection_count' => 1,
-            'estimated_unique_fish' => 1,
+            'estimated_unique_fish' => $estimatedUnclassifiedFish,
             'is_unclassified' => true,
         ]);
         $this->assertDatabaseHas('biodiversity_results', [
@@ -273,6 +289,8 @@ class ProcessMonitoringVideoTest extends TestCase
                     'annotated_video_path' => $annotatedPath,
                     'detections_path' => $detectionsPath,
                     'frames_processed' => 1,
+                    'source_frame_count' => 1,
+                    'model_sha256' => hash('sha256', 'reef model'),
                     'detection_count' => $reportedCount,
                     'track_count' => 1,
                     'tracks' => [[
@@ -300,6 +318,51 @@ class ProcessMonitoringVideoTest extends TestCase
     }
 
     /** @return array<string, array{array<string, mixed>, int}> */
+    public static function invalidRunMetadata(): array
+    {
+        return [
+            'only half the footage was decoded' => [['source_frame_count' => 2], 200],
+            'checkpoint identity is missing' => [['model_sha256' => null], 200],
+            'checkpoint identity is invalid' => [['model_sha256' => 'best.pt'], 200],
+            'service detected incomplete footage' => [['detail' => ['code' => 'incomplete_video']], 422],
+        ];
+    }
+
+    /** @param array<string, mixed> $changes */
+    #[DataProvider('invalidRunMetadata')]
+    public function test_incomplete_or_unidentified_runs_do_not_publish_reports(array $changes, int $status): void
+    {
+        $disk = Storage::fake('local');
+        $run = ProcessingJob::factory()->create();
+        $disk->put($run->monitoringSession->video->storage_path, 'source video');
+        $directory = 'processing/jobs/'.$run->id;
+        $annotated = $directory.'/annotated.webm';
+        $detections = $directory.'/detections.jsonl';
+        Http::preventStrayRequests();
+        Http::fake(['*127.0.0.1:8100/process' => static function () use ($disk, $annotated, $detections, $changes, $status) {
+            $disk->put($annotated, 'output video');
+            $disk->put($detections, '');
+
+            return Http::response($changes + [
+                'annotated_video_path' => $annotated, 'detections_path' => $detections,
+                'frames_processed' => 1, 'source_frame_count' => 1, 'model_sha256' => hash('sha256', 'reef model'),
+                'detection_count' => 0, 'track_count' => 0, 'tracks' => [], 'class_names' => [],
+            ], $status);
+        }]);
+
+        ProcessMonitoringVideo::dispatch($run->id)->onConnection('database')->onQueue('video-processing');
+        $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'video-processing', '--once' => true])->assertSuccessful();
+
+        $this->assertSame('failed', $run->refresh()->status);
+        $this->assertNull($run->monitoringSession->latestCompletedProcessingJob);
+        $this->assertDatabaseCount('biodiversity_results', 0);
+        $disk->assertMissing([$annotated, $detections]);
+        if ($status === 422) {
+            $this->assertStringContainsString('upload a complete copy', $run->error_message);
+        }
+    }
+
+    /** @return array<string, array{array<string, mixed>, int}> */
     public static function invalidDetectionResults(): array
     {
         return [
@@ -310,7 +373,37 @@ class ProcessMonitoringVideoTest extends TestCase
             'confidence above one' => [['confidence' => 1.5], 1],
             'invalid bounding box' => [['bounding_box' => [10, 20, 'left', 40]], 1],
             'unknown track' => [['external_track_id' => 'unknown'], 1],
+            'track with no linked observations' => [['external_track_id' => null], 1],
         ];
+    }
+
+    public function test_recovery_fails_only_expired_analyses_and_signals_python_to_stop(): void
+    {
+        $disk = Storage::fake('local');
+        $stale = ProcessingJob::factory()->create([
+            'status' => 'processing',
+            'started_at' => now()->subMinutes(8),
+            'updated_at' => now()->subMinutes(6),
+        ]);
+        $healthy = ProcessingJob::factory()->create([
+            'status' => 'processing',
+            'started_at' => now()->subMinutes(8),
+            'updated_at' => now()->subMinute(),
+        ]);
+        $queued = ProcessingJob::factory()->create([
+            'status' => 'queued',
+            'updated_at' => now()->subMinutes(10),
+        ]);
+
+        $this->artisan('fishtrack:recover-analyses')
+            ->expectsOutput('Recovered interrupted analyses: 1')
+            ->assertSuccessful();
+
+        $this->assertSame('failed', $stale->refresh()->status);
+        $this->assertSame('processing', $healthy->refresh()->status);
+        $this->assertSame('queued', $queued->refresh()->status);
+        $disk->assertExists($stale->stopPath());
+        $disk->assertMissing($healthy->stopPath());
     }
 
     public function test_worker_signals_python_to_stop_when_the_connection_fails_after_claiming_the_run(): void

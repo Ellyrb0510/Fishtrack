@@ -23,7 +23,7 @@ class AdminUserController extends Controller
         $role = $request->query('role');
         $status = $request->query('status');
 
-        $users = User::query()
+        $query = User::query()
             ->when($search !== '', static function (Builder $query) use ($search): void {
                 $query->where(static fn (Builder $query): Builder => $query
                     ->whereLike('name', '%'.$search.'%')
@@ -34,9 +34,8 @@ class AdminUserController extends Controller
             ->when(in_array($status, ['active', 'inactive'], true),
                 static fn (Builder $query): Builder => $query->where('is_active', $status === 'active'))
             ->orderBy('name')
-            ->orderBy('id')
-            ->paginate(15)
-            ->withQueryString();
+            ->orderBy('id');
+        $users = ($search === '' ? $query->paginate(15) : $query->simplePaginate(15))->withQueryString();
 
         $counts = User::query()->selectRaw(
             'count(*) as total, count(case when is_active = ? then 1 end) as active, count(case when role = ? then 1 end) as administrators',

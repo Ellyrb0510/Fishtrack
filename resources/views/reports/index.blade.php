@@ -40,7 +40,7 @@
                             <div class="flex flex-col gap-3 sm:items-end">
                                 @if ($completedJob)
                                     <div class="text-xs text-slate-500">
-                                        Completed {{ $completedJob->completed_at?->format('M j, Y g:i A') ?? 'date unavailable' }}
+                                        Completed {{ $completedJob->completed_at?->copy()->setTimezone(config('app.survey_timezone'))->format('M j, Y g:i A P') ?? 'date unavailable' }}
                                     </div>
                                     <a href="{{ route('reports.show', $monitoringSession) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-lagoon-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-lagoon-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700">
                                         View report

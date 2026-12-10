@@ -14,7 +14,7 @@ class BrowserPreview:
     def __init__(self, storage_root: Path) -> None:
         self.storage_root = storage_root.resolve()
         self._lock = Lock()
-        self._converting = False
+        self._converting_source: Path | None = None
         self._failures: dict[Path, float] = {}
 
     def prepare(self, video_path: str) -> str:
@@ -33,9 +33,11 @@ class BrowserPreview:
             if source in self._failures:
                 return 'failed'
 
-            if not self._converting:
-                Thread(target=self._convert, args=(source, output), daemon=True).start()
-                self._converting = True
+            if self._converting_source is not None:
+                return 'preparing' if source == self._converting_source else 'busy'
+
+            Thread(target=self._convert, args=(source, output), daemon=True).start()
+            self._converting_source = source
 
             return 'preparing'
 
@@ -59,7 +61,7 @@ class BrowserPreview:
             except OSError:
                 logger.warning('Could not remove an incomplete browser preview.', exc_info=True)
             with self._lock:
-                self._converting = False
+                self._converting_source = None
 
     @staticmethod
     def _write_preview(source: Path, destination: Path) -> None:
@@ -75,17 +77,23 @@ class BrowserPreview:
             size = (max(2, round(width * scale) // 2 * 2), max(2, round(height * scale) // 2 * 2))
             source_fps = capture.get(cv2.CAP_PROP_FPS)
             fps = source_fps if math.isfinite(source_fps) and source_fps > 0 else 30.0
+            reported_frames = capture.get(cv2.CAP_PROP_FRAME_COUNT)
             writer = cv2.VideoWriter(
                 str(destination), cv2.CAP_FFMPEG, cv2.VideoWriter_fourcc(*'VP80'), fps, size
             )
             if not writer.isOpened():
                 raise ValueError('The browser preview encoder could not be opened.')
 
+            decoded_frames = 0
             while readable:
-                if (width, height) != size:
+                if (frame.shape[1], frame.shape[0]) != size:
                     frame = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
                 writer.write(frame)
+                decoded_frames += 1
                 readable, frame = capture.read()
+
+            if math.isfinite(reported_frames) and decoded_frames < int(reported_frames):
+                raise ValueError(f'Decoded {decoded_frames} of {int(reported_frames)} reported frames.')
         finally:
             capture.release()
             if writer is not None:

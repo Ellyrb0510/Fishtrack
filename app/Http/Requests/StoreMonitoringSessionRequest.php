@@ -35,7 +35,7 @@ class StoreMonitoringSessionRequest extends FormRequest
             'study_site' => ['required', 'string', 'max:150'],
             'survey_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'sampling_protocol' => ['nullable', 'required_with:sampling_effort_seconds', 'string', 'alpha_dash:ascii', 'lowercase', 'max:80'],
+            'sampling_protocol' => ['nullable', 'required_with:sampling_effort_seconds', 'string', 'max:80', 'regex:/^[\p{L}\p{N}\s\-_]+$/u'],
             'sampling_effort_seconds' => ['nullable', 'required_with:sampling_protocol', 'integer', 'between:1,4294967295'],
         ];
     }

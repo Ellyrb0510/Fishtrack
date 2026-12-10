@@ -63,7 +63,9 @@ class VideoUploadTest extends TestCase
         $response->assertOk()
             ->assertSee('my-survey.mp4')
             ->assertDontSee('private-survey.mp4')
-            ->assertSee(route('videos.preview', $ownVideo))
+            ->assertDontSee('Original footage hidden')
+            ->assertDontSee('data-video-player', false)
+            ->assertDontSee(route('videos.preview', $ownVideo), false)
             ->assertSee('href="'.route('monitoring-sessions.index', ['video_id' => $ownVideo->id]).'#create-session"', false);
 
         $this->actingAs($user)
@@ -222,6 +224,25 @@ class VideoUploadTest extends TestCase
         $this->assertModelExists($video);
         $this->assertModelExists($run);
         Storage::disk('local')->assertExists($video->storage_path);
+    }
+
+    public function test_an_upload_with_an_archived_report_keeps_its_original_and_analysis(): void
+    {
+        $disk = Storage::fake('local');
+        $owner = User::factory()->create();
+        $video = Video::factory()->for($owner)->create();
+        $survey = MonitoringSession::factory()->for($owner)->for($video)->create();
+        $run = ProcessingJob::factory()->for($survey)->completed()->create();
+        $survey->delete();
+        $disk->put($video->storage_path, 'original footage');
+
+        $this->actingAs($owner)->delete(route('videos.destroy', $video))
+            ->assertRedirectToRoute('videos.index')->assertSessionHasErrors('video');
+
+        $this->assertModelExists($video);
+        $this->assertSoftDeleted($survey);
+        $this->assertModelExists($run);
+        $this->assertSame('original footage', $disk->get($video->storage_path));
     }
 
     public function test_an_administrator_cannot_delete_another_users_upload(): void

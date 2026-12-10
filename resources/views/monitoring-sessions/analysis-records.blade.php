@@ -7,7 +7,7 @@
                 <p class="mt-1 text-2xl font-semibold text-slate-900">{{ number_format($processingJob->fish_detections_count) }}</p>
             </div>
             <div class="rounded-xl bg-slate-50 p-4">
-                <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Tracked fish</p>
+                <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Track records</p>
                 <p class="mt-1 text-2xl font-semibold text-slate-900">{{ number_format($processingJob->fish_tracks_count) }}</p>
             </div>
             <div class="rounded-xl bg-slate-50 p-4">

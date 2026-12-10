@@ -124,7 +124,8 @@ class ReportsTest extends TestCase
             'title' => 'Export survey',
             'study_site' => '=1+1',
         ]);
-        $run = ProcessingJob::factory()->for($survey)->completed()->create();
+        $fingerprint = hash('sha256', 'exported survey model');
+        $run = ProcessingJob::factory()->for($survey)->completed()->create(['model_sha256' => $fingerprint, 'frames_processed' => 24]);
         $run->abundanceResults()->create([
             'class_label' => 'Unclassified Fish',
             'is_unclassified' => true,
@@ -136,7 +137,9 @@ class ReportsTest extends TestCase
             'classified_fish_count' => 0,
         ]);
 
-        $response = $this->actingAs($user)->get(route('reports.csv', $survey));
+        $this->actingAs($user)->get(route('reports.show', $survey))->assertOk()
+            ->assertSee($fingerprint)->assertSee('24 frames decoded. The source frame total is unknown.');
+        $response = $this->get(route('reports.csv', $survey));
 
         $response->assertOk()->assertDownload('export-survey_fishtrack_report.csv');
         $stream = fopen('php://memory', 'r+');
@@ -152,6 +155,10 @@ class ReportsTest extends TestCase
         $this->assertSame('0', $summary['observed_species_richness']);
         $this->assertSame('', $summary['shannon_index']);
         $this->assertSame('100', $species['relative_abundance_percent']);
+        $this->assertSame($fingerprint, $summary['model_sha256']);
+        $this->assertSame($fingerprint, $species['model_sha256']);
+        $this->assertSame('24', $summary['frames_processed']);
+        $this->assertSame('', $summary['source_frame_count']);
     }
 
     public function test_report_detail_explains_when_no_model_run_has_completed(): void

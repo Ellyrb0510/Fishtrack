@@ -86,6 +86,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertViewHas('monitoringSessionCount', 2)
             ->assertViewHas('estimatedFishCount', 2)
+            ->assertSee('Fish estimates count each uploaded video once')
             ->assertViewHas('abundanceBySession', fn ($sessions): bool => $sessions->pluck('id')->all() === [$latestSession->id]);
     }
 
@@ -107,7 +108,7 @@ class DashboardTest extends TestCase
         BiodiversityResult::factory()->for($run)->create([
             'observed_species_richness' => 2,
             'classified_fish_count' => 2,
-            'shannon_index' => 0.693147,
+            'shannon_index' => 1.234,
             'species_evenness' => 1,
         ]);
 
@@ -116,6 +117,7 @@ class DashboardTest extends TestCase
             ->assertViewHas('uploadedVideoCount', 1)
             ->assertViewHas('monitoringSessionCount', 1)
             ->assertViewHas('estimatedFishCount', 2)
+            ->assertViewHas('abundanceBySession', fn ($surveys): bool => $surveys->first()['shannon'] === log(2))
             ->assertSee('All accounts')
             ->assertSee('Peacock Grouper')
             ->assertSee('Species totals and percentages')

@@ -268,9 +268,11 @@ if (uploadForm instanceof HTMLFormElement) {
     const progressBar = uploadForm.querySelector('[data-video-progress]');
     const progressLabel = uploadForm.querySelector('[data-video-progress-label]');
     const submitButton = uploadForm.querySelector('[data-video-submit]');
+    const cancelButton = uploadForm.querySelector('[data-video-cancel]');
     const maxBytes = Number(uploadForm.dataset.maxBytes);
     const indexUrl = uploadForm.dataset.indexUrl;
     let previewUrl = null;
+    let activeUpload = null;
 
     if (fileInput instanceof HTMLInputElement &&
         selectedFilePanel instanceof HTMLElement &&
@@ -282,7 +284,9 @@ if (uploadForm instanceof HTMLFormElement) {
         progressWrap instanceof HTMLElement &&
         progressBar instanceof HTMLProgressElement &&
         progressLabel instanceof HTMLElement &&
-        submitButton instanceof HTMLButtonElement) {
+        submitButton instanceof HTMLButtonElement &&
+        cancelButton instanceof HTMLButtonElement) {
+        cancelButton.addEventListener('click', () => activeUpload?.abort());
         const clearError = () => {
             errorMessage.textContent = '';
             errorMessage.classList.add('hidden');
@@ -298,6 +302,7 @@ if (uploadForm instanceof HTMLFormElement) {
             progressLabel.textContent = '0%';
             submitButton.disabled = false;
             fileInput.disabled = false;
+            cancelButton.hidden = true;
         };
 
         try {
@@ -381,23 +386,48 @@ if (uploadForm instanceof HTMLFormElement) {
             statusMessage.textContent = 'Starting upload…';
 
             const request = new XMLHttpRequest();
+            activeUpload = request;
+            cancelButton.hidden = false;
+            let inactivityTimer;
+            let uploadFinished = false;
+            let stalled = false;
+            const armInactivityTimer = () => {
+                window.clearTimeout(inactivityTimer);
+                inactivityTimer = window.setTimeout(() => {
+                    stalled = true;
+                    request.abort();
+                }, 120000);
+            };
+            const finishRequest = () => {
+                window.clearTimeout(inactivityTimer);
+                activeUpload = null;
+            };
             request.open('POST', uploadForm.action);
             request.setRequestHeader('Accept', 'application/json');
             request.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
 
             request.upload.addEventListener('progress', (progressEvent) => {
+                armInactivityTimer();
                 if (!progressEvent.lengthComputable) {
                     statusMessage.textContent = 'Uploading video…';
                     return;
                 }
 
                 const percent = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+                uploadFinished = progressEvent.loaded >= progressEvent.total;
                 progressBar.value = percent;
                 progressLabel.textContent = `${percent}%`;
                 statusMessage.textContent = percent === 100 ? 'Finishing upload…' : 'Uploading video…';
             });
 
+            request.upload.addEventListener('load', () => {
+                uploadFinished = true;
+                armInactivityTimer();
+                statusMessage.textContent = 'Finishing upload…';
+            });
+
             request.addEventListener('load', () => {
+                finishRequest();
                 let response = {};
 
                 try {
@@ -430,13 +460,22 @@ if (uploadForm instanceof HTMLFormElement) {
             });
 
             request.addEventListener('error', () => {
-                showError('The upload could not reach the server. Check your connection and try again.');
+                finishRequest();
+                showError(uploadFinished
+                    ? 'The upload response was lost. Check the video library before trying again.'
+                    : 'The upload could not reach the server. Check your connection and try again.');
             });
 
             request.addEventListener('abort', () => {
-                showError('The upload was canceled. You can try again.');
+                finishRequest();
+                if (uploadFinished) {
+                    showError('The upload response did not arrive. Check the video library before trying again.');
+                } else {
+                    showError(stalled ? 'The upload stopped making progress. Try again when your connection is stable.' : 'The upload was canceled.');
+                }
             });
 
+            armInactivityTimer();
             request.send(formData);
         });
     }

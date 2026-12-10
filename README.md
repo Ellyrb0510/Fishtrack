@@ -34,7 +34,7 @@ The launcher prints the local address. Sign in or use the first-account registra
 3. Select **Run real model**. Refresh the session page to check the result. The queue worker can take longer for larger videos or CPU-only inference.
 4. Play or download the annotated video from the session page. Open **Reports** for the survey totals, class counts, and biodiversity indicators. Use **Download CSV** or **Print / Save PDF** and select **Save as PDF** in your browser.
 
-The dashboard sums each survey's latest completed model run. Detection counts are frame observations. The fish estimate counts each assigned ByteTrack ID once per run, using the class most frequently assigned to that track. The same fish can appear in multiple surveys or gain a new track after leaving view. Relative abundance uses the tracked fish total. Richness, Shannon diversity, and evenness use mapped species with a positive track count, excluding unclassified fish. Review the results against labeled footage before using them as survey findings.
+The dashboard counts each uploaded video once, using its latest completed model run across all its surveys. Detection counts are frame observations. The fish estimate counts each assigned ByteTrack ID once per run, using the class most frequently assigned to that track. The same fish can appear in multiple videos or gain a new track after leaving view. Relative abundance uses the tracked fish total. Richness, Shannon diversity, and evenness use mapped species with a positive track count, excluding unclassified fish. Review the results against labeled footage before using them as survey findings.
 
 ## Model and account settings
 
@@ -58,9 +58,12 @@ Build the assets, apply migrations and seed the catalog, then run `php artisan o
 
 - Laravel through your production web server.
 - Python from `python_service` with `python -m uvicorn main:app --host 127.0.0.1 --port 8100` using the project virtual environment. Keep the processing API on the loopback interface.
-- The Laravel queue worker with `php artisan queue:work database --queue=video-processing --sleep=1 --tries=1 --timeout=86340 --no-interaction`. Keep the queue on the same database connection as the application and its retry interval longer than the worker timeout. Restart the worker after deploying PHP changes.
+- The Laravel queue worker with `php artisan queue:work database --queue=video-processing --sleep=1 --tries=1 --timeout=82800 --no-interaction`. Keep the queue on the same database connection as the application and restart the worker after deploying PHP changes.
+- The Laravel scheduler with `php artisan schedule:work --no-interaction`, or run `php artisan schedule:run --no-interaction` every minute. The scheduler recovers interrupted analyses so researchers can retry them.
 
-Back up MySQL and private storage together. If processing fails, check the Laravel queue and Python logs together, then start a new run from the session. A run interrupted by shutting down the worker may remain reserved until the queue's retry interval expires.
+Back up MySQL and private storage together. Run `php artisan fishtrack:audit-storage --no-interaction` to list unreferenced private files for review. If processing fails, check the Laravel queue and Python logs together, then start a new run from the session.
+
+Counting-method provenance is stored with the run. Installations awaiting the provenance migration store it beside the annotated video, so include these files in private-storage backups.
 
 ## Verification commands
 

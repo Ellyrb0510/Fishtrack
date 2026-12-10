@@ -21,7 +21,7 @@ class AdminMonitoringController extends Controller
         $statuses = ['draft', 'queued', 'processing', 'completed', 'failed', 'cancelled'];
         $reportsOnly = $request->boolean('reports');
 
-        $sessions = MonitoringSession::query()
+        $query = MonitoringSession::query()
             ->with(['user:id,name', 'video:id,original_filename', 'latestCompletedProcessingJob:id,monitoring_session_id,completed_at'])
             ->withCount('processingJobs')
             ->when($search !== '', static function (Builder $query) use ($search): void {
@@ -33,9 +33,8 @@ class AdminMonitoringController extends Controller
             })
             ->when(in_array($status, $statuses, true), static fn (Builder $query): Builder => $query->where('status', $status))
             ->when($reportsOnly, static fn (Builder $query): Builder => $query->whereHas('latestCompletedProcessingJob'))
-            ->latest('id')
-            ->paginate(15)
-            ->withQueryString();
+            ->latest('id');
+        $sessions = ($search === '' ? $query->paginate(15) : $query->simplePaginate(15))->withQueryString();
 
         return view('admin.monitoring', [
             'sessions' => $sessions,

@@ -58,7 +58,8 @@ $processes = @()
 try {
     $processes += Start-FishTrackProcess $pythonPath "-m uvicorn main:app --host 127.0.0.1 --port $PythonPort" $pythonDirectory 'fishtrack-python-service'
     $processes += Start-FishTrackProcess $PhpPath "artisan serve --host=127.0.0.1 --port=$WebPort --tries=1 --no-reload --no-interaction" $project 'fishtrack-web-server'
-    $processes += Start-FishTrackProcess $PhpPath 'artisan queue:work database --queue=video-processing --sleep=1 --tries=1 --timeout=86340 --no-interaction' $project 'fishtrack-queue-worker'
+    $processes += Start-FishTrackProcess $PhpPath 'artisan queue:work database --queue=video-processing --sleep=1 --tries=1 --timeout=82800 --no-interaction' $project 'fishtrack-queue-worker'
+    $processes += Start-FishTrackProcess $PhpPath 'artisan schedule:work --no-interaction' $project 'fishtrack-scheduler'
 
     Write-Host "FishTrack is starting at $env:APP_URL. Press Ctrl+C to stop. Logs $logs"
 

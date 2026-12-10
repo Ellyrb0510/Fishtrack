@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -94,11 +95,13 @@ class ModelLoaderTests(TestCase):
                 loader.load()
                 checkpoint.write_text("Peacock Grouper", encoding="utf-8")
                 first_tracker = loader.create_tracking_model()
+                self.assertEqual(loader.status()["model_sha256"], sha256(b"Spiny Chromis").hexdigest())
                 self.assertEqual(first_tracker.names, {0: "Spiny Chromis"})
                 first_tracker.names[0] = "Changed in this run"
                 self.assertEqual(loader.create_tracking_model().names, {0: "Spiny Chromis"})
 
                 loader.load()
+                self.assertEqual(loader.status()["model_sha256"], sha256(b"Peacock Grouper").hexdigest())
                 self.assertEqual(loader.create_tracking_model().names, {0: "Peacock Grouper"})
 
     def test_uses_cpu_if_the_only_gpu_probe_fails(self) -> None:

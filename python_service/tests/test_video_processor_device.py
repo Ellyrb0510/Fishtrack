@@ -31,21 +31,21 @@ class VideoProcessorDeviceTests(TestCase):
             result.cpu.return_value = result
             gpu_model = Mock(device="cuda:0")
 
-            def track_on_gpu(*args, **kwargs):
-                if gpu_model.track.call_count == 2:
+            def predict_on_gpu(*args, **kwargs):
+                if gpu_model.predict.call_count == 2:
                     self.assertTrue(progress_path.exists())
                     raise RuntimeError("GPU out of memory")
                 return [result]
 
-            gpu_model.track.side_effect = track_on_gpu
+            gpu_model.predict.side_effect = predict_on_gpu
             cpu_model = Mock(device="cpu")
 
-            def track_on_cpu(*args, **kwargs):
-                if cpu_model.track.call_count == 1:
+            def predict_on_cpu(*args, **kwargs):
+                if cpu_model.predict.call_count == 1:
                     self.assertFalse(progress_path.exists())
                 return [result]
 
-            cpu_model.track.side_effect = track_on_cpu
+            cpu_model.predict.side_effect = predict_on_cpu
             loader = ModelLoader()
             loader.device = "cuda:0"
             processor = VideoProcessor(loader, storage)
@@ -64,7 +64,7 @@ class VideoProcessorDeviceTests(TestCase):
 
             self.assertEqual(create_model.call_count, 2)
             self.assertEqual(capture.call_count, 2)
-            self.assertEqual([call.kwargs["device"] for call in gpu_model.track.call_args_list], ["cuda:0"] * 2)
-            self.assertEqual([call.kwargs["device"] for call in cpu_model.track.call_args_list], ["cpu"] * 2)
+            self.assertEqual([call.kwargs["device"] for call in gpu_model.predict.call_args_list], ["cuda:0"] * 2)
+            self.assertEqual([call.kwargs["device"] for call in cpu_model.predict.call_args_list], ["cpu"] * 2)
             self.assertEqual(response["device"], "cpu")
             self.assertEqual(response["frames_processed"], 2)

@@ -12,7 +12,10 @@
 
         <div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:items-start">
             <section class="flex min-w-0 flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6" aria-labelledby="upload-heading">
-                <h2 id="upload-heading" class="text-base font-semibold text-slate-900">Original upload</h2>
+                <h2 id="upload-heading" class="flex items-center gap-3 text-base font-semibold text-slate-900">
+                    @include('admin.card-icon', ['icon' => 'video'])
+                    Original upload
+                </h2>
 
                 <dl class="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-sm">
                     <div class="min-w-0 wrap-anywhere"><dt class="text-xs text-slate-600">Owner</dt><dd class="font-medium text-slate-800">{{ $video->user->name }}</dd></div>
@@ -33,9 +36,12 @@
             </section>
 
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-labelledby="linked-surveys-heading">
-                <div class="flex flex-col gap-1 border-b border-slate-100 px-4 py-4 sm:px-6">
-                    <h2 id="linked-surveys-heading" class="text-base font-semibold text-slate-900">Linked surveys and reports</h2>
-                    <p class="text-xs leading-5 text-slate-600">{{ number_format($sessions->total()) }} {{ Str::plural('survey', $sessions->total()) }}</p>
+                <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
+                    @include('admin.card-icon', ['icon' => 'surveys'])
+                    <div>
+                        <h2 id="linked-surveys-heading" class="text-base font-semibold text-slate-900">Linked surveys and reports</h2>
+                        <p class="text-xs leading-5 text-slate-600">{{ number_format($sessions->total()) }} {{ Str::plural('survey', $sessions->total()) }}</p>
+                    </div>
                 </div>
 
                 @if ($sessions->isNotEmpty())

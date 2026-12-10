@@ -181,6 +181,9 @@ class ReportController extends Controller
                 'classified_fish_count',
                 'shannon_index',
                 'species_evenness',
+                'model_sha256',
+                'frames_processed',
+                'source_frame_count',
             ]);
 
             $commonValues = [
@@ -188,7 +191,7 @@ class ReportController extends Controller
                 $monitoringSession->study_site,
                 $monitoringSession->survey_date?->toDateString() ?? '',
                 $monitoringSession->video?->original_filename ?? '',
-                $processingJob->completed_at?->toDateTimeString() ?? '',
+                $processingJob->completed_at?->toIso8601String() ?? '',
                 'YOLO with ByteTrack',
                 $processingJob->confidence_threshold === null
                     ? ''
@@ -211,6 +214,9 @@ class ReportController extends Controller
                 $biodiversity['classified'] ?? '',
                 isset($biodiversity['shannon']) ? round($biodiversity['shannon'], 6) : '',
                 isset($biodiversity['evenness']) ? round($biodiversity['evenness'], 6) : '',
+                $processingJob->model_sha256 ?? '',
+                $processingJob->frames_processed ?? '',
+                $processingJob->source_frame_count ?? '',
             ]);
 
             foreach ($abundanceResults as $abundanceResult) {
@@ -231,6 +237,9 @@ class ReportController extends Controller
                     '',
                     '',
                     '',
+                    $processingJob->model_sha256 ?? '',
+                    $processingJob->frames_processed ?? '',
+                    $processingJob->source_frame_count ?? '',
                 ]);
             }
 

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from browser_preview import BrowserPreview
 from model_loader import ModelLoader
-from video_processor import InvalidProcessingPath, VideoProcessingCancelled, VideoProcessingError, VideoProcessor
+from video_processor import IncompleteVideoError, InvalidProcessingPath, VideoProcessingCancelled, VideoProcessingError, VideoProcessor
 
 
 logger = logging.getLogger(__name__)
@@ -91,6 +91,9 @@ def process_video(request: ProcessVideoRequest) -> dict[str, object]:
         raise HTTPException(status_code=400, detail=str(exception)) from exception
     except VideoProcessingCancelled as exception:
         raise HTTPException(status_code=409, detail=str(exception)) from exception
+    except IncompleteVideoError as exception:
+        logger.warning("Incomplete source footage: %s", exception)
+        raise HTTPException(status_code=422, detail={"code": "incomplete_video"}) from exception
     except Exception as exception:
         cause = exception.__cause__ or exception
         message = str(cause).lower()
