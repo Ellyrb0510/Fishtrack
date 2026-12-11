@@ -1,0 +1,152 @@
+.reef-backdrop {
+    transform: translate3d(0, var(--reef-offset, 0px), 0);
+}
+
+.reef-video {
+    opacity: 0;
+}
+
+.reef-backdrop img,
+.reef-video {
+    filter: brightness(1.12) saturate(1.08);
+}
+
+[data-reef-video-playing] .reef-video {
+    opacity: 1;
+}
+
+.reef-light {
+    background: radial-gradient(ellipse at 73% 0%, rgb(172 224 230 / 0.19), transparent 48%);
+    mask-image: linear-gradient(#000, transparent 80%);
+}
+
+.reef-light::before {
+    position: absolute;
+    inset: -10% -6% 0;
+    background: conic-gradient(
+        from 156deg at 70% 1%,
+        transparent 0deg,
+        rgb(192 232 233 / 0.15) 9deg,
+        transparent 17deg 23deg,
+        rgb(144 218 224 / 0.17) 31deg,
+        transparent 42deg 49deg,
+        rgb(174 226 226 / 0.12) 58deg,
+        transparent 73deg 360deg
+    );
+    filter: blur(9px);
+    transform-origin: 70% 1%;
+    content: '';
+}
+
+.reef-particles {
+    mask-image: radial-gradient(ellipse at 75% 45%, #000 14%, transparent 74%);
+}
+
+.reef-particles::before,
+.reef-particles::after {
+    position: absolute;
+    inset: -8%;
+    background-image:
+        radial-gradient(circle, rgb(213 237 234 / 0.42) 0 0.65px, transparent 1.5px),
+        radial-gradient(circle, rgb(182 224 221 / 0.25) 0 0.85px, transparent 1.75px),
+        radial-gradient(circle, rgb(205 235 234 / 0.3) 0 0.55px, transparent 1.3px);
+    background-position: 12px 29px, 44px 82px, 67px 36px;
+    background-size: 97px 133px, 137px 157px, 179px 193px;
+    content: '';
+}
+
+.reef-particles::after {
+    background-position: 78px 60px, 58px 24px, 13px 95px;
+    opacity: 0.5;
+}
+
+.reef-nav-link::after {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0.2rem;
+    height: 1px;
+    background-color: currentColor;
+    opacity: 0;
+    content: '';
+}
+
+.reef-nav-link[aria-current='location']::after {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .reef-video {
+        transition: opacity 850ms ease;
+    }
+
+    .reef-nav-link,
+    .reef-nav-link::after {
+        transition: color 180ms ease, opacity 180ms ease;
+    }
+
+    .reef-action {
+        transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+    }
+
+    .reef-motion-control {
+        transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
+    }
+
+    [data-reef-motion-active] .reef-light::before {
+        animation: reef-light-shift 17s ease-in-out infinite alternate;
+    }
+
+    [data-reef-motion-active] .reef-particles::before {
+        animation: reef-particle-drift 26s ease-in-out infinite alternate;
+    }
+
+    [data-reef-motion-active] .reef-particles::after {
+        animation: reef-particle-drift 37s ease-in-out infinite alternate-reverse;
+    }
+
+    [data-reef-motion-active] .reef-scroll-arrow {
+        animation: reef-scroll-nudge 2.6s ease-in-out infinite;
+    }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    html:not([data-reef-motion-paused]) .reef-action:hover {
+        box-shadow: 0 8px 20px rgb(2 21 29 / 0.24);
+        transform: translateY(-2px);
+    }
+
+    .reef-action-icon {
+        transition: transform 200ms ease;
+    }
+
+    html:not([data-reef-motion-paused]) .reef-action:hover .reef-action-icon {
+        transform: translateX(3px);
+    }
+
+    .reef-motion-control:hover {
+        box-shadow: 0 6px 16px rgb(2 21 29 / 0.2);
+    }
+}
+
+html[data-reef-motion-paused] {
+    scroll-behavior: auto;
+}
+
+html[data-reef-motion-paused] .reef-video {
+    transition: none;
+}
+
+@keyframes reef-light-shift {
+    from { opacity: 0.64; transform: rotate(-4deg) scale(1.01); }
+    to { opacity: 0.96; transform: rotate(3deg) scale(1.08); }
+}
+
+@keyframes reef-particle-drift {
+    from { transform: translate3d(-9px, 16px, 0); }
+    to { transform: translate3d(10px, -16px, 0); }
+}
+
+@keyframes reef-scroll-nudge {
+    0%, 55%, 100% { transform: translateY(0); }
+    72% { transform: translateY(4px); }
+}

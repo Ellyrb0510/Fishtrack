@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\MonitoringSessionController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProcessingJobController;
@@ -15,6 +16,9 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\VideoController;
 use App\Http\Middleware\EnsureActiveAccount;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/', LandingPageController::class)->name('landing');
+Route::view('/privacy', 'privacy')->name('privacy');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -46,7 +50,7 @@ Route::middleware(['auth', EnsureActiveAccount::class, 'auth.session'])->group(f
         Route::get('/archived-sessions/{archivedMonitoringSession}/csv', [ReportController::class, 'exportCsvArchived'])->name('monitoring.archived.csv');
     });
 
-    Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('/videos', [VideoController::class, 'index'])->name('videos.index');
     Route::post('/videos', [VideoController::class, 'store'])

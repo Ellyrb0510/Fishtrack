@@ -1,5 +1,7 @@
 import './processing-preview.js';
 import './browser-video-preview.js';
+import './public-navigation.js';
+import './login.js';
 
 const passwordToggle = document.querySelector('[data-password-toggle]');
 const passwordInput = document.getElementById(passwordToggle?.getAttribute('aria-controls') ?? '');

@@ -14,7 +14,7 @@
     <figcaption class="mb-4 text-xs leading-5 text-slate-600">{{ $description }}</figcaption>
 
     @if ($values->isEmpty())
-        <p class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-600">This measure is unavailable for these surveys.</p>
+        <p class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-sm text-slate-600">{{ $emptyMessage ?? 'This measure is unavailable for these surveys.' }}</p>
     @else
         <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
             <div class="flex h-44 flex-col justify-between text-right text-xs tabular-nums text-slate-500" aria-hidden="true">
