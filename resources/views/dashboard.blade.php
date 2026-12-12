@@ -42,10 +42,10 @@
                 <article class="flex min-h-36 flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
                     <div class="flex items-start justify-between gap-3">
                         <h3 class="max-w-36 text-xs font-semibold leading-5 text-slate-600">Total monitoring sessions</h3>
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-lagoon-50 text-lagoon-700">
-                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
-                                <path d="M4 12a8 8 0 1 1 2.4 5.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-                                <path d="M4 5.5V12h6.5M12 8v4l2.7 1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        <span class="grid h-9 w-9 shrink-0 place-items-center text-teal-800">
+                            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                                <path d="M4 12a8 8 0 1 1 2.4 5.7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+                                <path d="M4 5.5V12h6.5M12 8v4l2.7 1.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                         </span>
                     </div>
@@ -58,10 +58,10 @@
                 <article class="flex min-h-36 flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
                     <div class="flex items-start justify-between gap-3">
                         <h3 class="max-w-36 text-xs font-semibold leading-5 text-slate-600">Uploaded videos</h3>
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-800">
-                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
-                                <rect x="3" y="5" width="12.5" height="14" rx="2" stroke="currentColor" stroke-width="1.7" />
-                                <path d="m15.5 10 5-3v10l-5-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        <span class="grid h-9 w-9 shrink-0 place-items-center text-teal-800">
+                            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                                <rect x="3" y="5" width="12.5" height="14" rx="2" stroke="currentColor" stroke-width="1.75" />
+                                <path d="m15.5 10 5-3v10l-5-3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                         </span>
                     </div>
@@ -74,9 +74,9 @@
                 <article class="flex min-h-36 flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
                     <div class="flex items-start justify-between gap-3">
                         <h3 class="max-w-36 text-xs font-semibold leading-5 text-slate-600">Estimated fish abundance</h3>
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
-                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
-                                <path d="M3.5 12c2.3-3.2 5.3-4.8 9-4.8 2.5 0 4.7.9 6.6 2.8L22 8v8l-2.9-2a9.4 9.4 0 0 1-6.6 2.8c-3.7 0-6.7-1.6-9-4.8Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                        <span class="grid h-9 w-9 shrink-0 place-items-center text-teal-800">
+                            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                                <path d="M3.5 12c2.3-3.2 5.3-4.8 9-4.8 2.5 0 4.7.9 6.6 2.8L22 8v8l-2.9-2a9.4 9.4 0 0 1-6.6 2.8c-3.7 0-6.7-1.6-9-4.8Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
                                 <circle cx="14" cy="10.5" r=".8" fill="currentColor" />
                             </svg>
                         </span>
@@ -89,10 +89,10 @@
                 <article class="flex min-h-36 flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
                     <div class="flex items-start justify-between gap-3">
                         <h3 class="max-w-36 text-xs font-semibold leading-5 text-slate-600">Identified species</h3>
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-800">
-                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
-                                <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                                <path d="M8 13h2l1.2-2.2L13 15l1.1-2H16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <span class="grid h-9 w-9 shrink-0 place-items-center text-teal-800">
+                            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                                <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M8 13h2l1.2-2.2L13 15l1.1-2H16" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                         </span>
                     </div>
@@ -104,10 +104,10 @@
                 <article class="flex min-h-36 flex-col justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
                     <div class="flex items-start justify-between gap-3">
                         <h3 class="max-w-36 text-xs font-semibold leading-5 text-slate-600">Unclassified fish</h3>
-                        <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-800">
-                            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
-                                <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7" />
-                                <path d="M9.8 9.5a2.3 2.3 0 1 1 3.9 1.6c-.9.8-1.7 1.1-1.7 2.4m0 2.8h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                        <span class="grid h-9 w-9 shrink-0 place-items-center text-teal-800">
+                            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.75" />
+                                <path d="M9.8 9.5a2.3 2.3 0 1 1 3.9 1.6c-.9.8-1.7 1.1-1.7 2.4m0 2.8h.01" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
                             </svg>
                         </span>
                     </div>
