@@ -22,7 +22,7 @@ py -3.13 -m venv python_service/.venv
 Place your trusted trained checkpoint at `python_service/models/best.pt`. Start the web app, queue worker, and Python service in one terminal:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\start-fishtrack.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\start-fishtrack.ps1
 ```
 
 The launcher prints the local address. Sign in or use the first-account registration screen on a fresh local installation. Keep the launcher running while you process videos. It applies this project's 2 GB PHP upload settings. If the page is unstyled after closing Vite, remove its stale `public/hot` marker and run `npm run build`.

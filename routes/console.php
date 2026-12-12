@@ -5,6 +5,7 @@ use App\Models\FishSpecies;
 use App\Models\ProcessingJob;
 use App\Models\User;
 use App\Models\Video;
+use Database\Seeders\FishSpeciesSeeder;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Foundation\DevCommands;
@@ -20,6 +21,20 @@ use Illuminate\Validation\Rules\Password;
 
 DevCommands::artisan('queue:work database --queue=video-processing,default --sleep=1 --tries=1 --timeout=82800 --no-interaction', 'queue');
 DevCommands::artisan('schedule:work --no-interaction', 'scheduler');
+
+Artisan::command('fishtrack:seed-catalog', function (): int {
+    if (FishSpecies::query()->exists()) {
+        return 0;
+    }
+
+    $this->call('db:seed', [
+        '--class' => FishSpeciesSeeder::class,
+        '--force' => true,
+        '--no-interaction' => true,
+    ]);
+
+    return 0;
+})->purpose('Seed the default fish species catalog when it is empty');
 
 Artisan::command('fishtrack:recover-analyses', function (): void {
     $staleBefore = now()->subMinutes(ProcessMonitoringVideo::StaleAfterMinutes);

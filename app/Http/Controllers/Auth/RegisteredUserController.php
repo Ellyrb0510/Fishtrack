@@ -57,7 +57,8 @@ class RegisteredUserController extends Controller
     private function ensureFirstAccountSetupIsAvailable(): void
     {
         abort_unless(
-            app()->environment(['local', 'testing']) && ! User::query()->exists(),
+            (app()->environment(['local', 'testing']) || config('services.fishtrack.initial_registration'))
+                && ! User::query()->exists(),
             404,
         );
     }

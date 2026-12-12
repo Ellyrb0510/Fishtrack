@@ -37,6 +37,13 @@ return [
         ],
     ],
 
+    'fishtrack' => [
+        'initial_registration' => (bool) filter_var(
+            env('FISHTRACK_INITIAL_REGISTRATION', false),
+            FILTER_VALIDATE_BOOLEAN,
+        ),
+    ],
+
     'fishtrack_python' => [
         'url' => env('FISHTRACK_PYTHON_URL', 'http://127.0.0.1:8100'),
         'processing_timeout' => max(1, min(

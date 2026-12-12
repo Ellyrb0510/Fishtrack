@@ -143,6 +143,17 @@ class PersistVideoProcessingResults
             ];
         }
 
+        if ($summaries === []) {
+            $unclassifiedSpecies = $speciesByLabel['unclassified fish'] ?? null;
+            $summaries['Unclassified Fish'] = [
+                'class_label' => 'Unclassified Fish',
+                'fish_species_id' => $unclassifiedSpecies?->getKey(),
+                'is_unclassified' => true,
+                'detection_count' => 0,
+                'estimated_unique_fish' => 0,
+            ];
+        }
+
         return $summaries;
     }
 

@@ -2,9 +2,13 @@ services:
   - type: web
     name: fishtrack
     runtime: docker
-    plan: free
+    plan: 1c-2g
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    disk:
+      name: fishtrack-private-storage
+      mountPath: /var/lib/fishtrack
+      sizeGB: 20
     healthCheckPath: /up
     envVars:
       - key: APP_NAME
@@ -38,7 +42,9 @@ services:
       - key: FILESYSTEM_DISK
         value: local
       - key: FISHTRACK_PRIVATE_STORAGE
-        value: /tmp/fishtrack-private
+        value: /var/lib/fishtrack/private
+      - key: FISHTRACK_INITIAL_REGISTRATION
+        value: "true"
       - key: FISHTRACK_PYTHON_URL
         value: http://127.0.0.1:8100
       - key: FISHTRACK_PYTHON_PROCESSING_TIMEOUT

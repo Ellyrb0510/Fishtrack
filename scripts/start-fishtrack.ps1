@@ -5,7 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$project = $PSScriptRoot
+$project = Split-Path -Parent $PSScriptRoot
 $pythonDirectory = Join-Path $project 'python_service'
 $pythonPath = Join-Path $pythonDirectory '.venv/Scripts/python.exe'
 

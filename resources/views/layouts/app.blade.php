@@ -36,7 +36,7 @@
                 <div class="mx-4 mb-4 flex shrink-0 flex-col gap-3 rounded-2xl bg-linear-to-br from-ocean-950 to-lagoon-800 p-4 shadow-sm shadow-ocean-950/15">
                     <div class="flex flex-col gap-1">
                         <p class="text-sm font-bold tracking-widest text-white">FISHTRACK</p>
-                        <p class="text-xs leading-5 text-teal-50 italic">Marine Biodiversity Monitoring</p>
+                        <p class="text-xs leading-5 text-teal-50">Marine Biodiversity Monitoring</p>
                     </div>
                     <p class="border-t border-white/20 pt-2.5 text-xs font-medium text-teal-100">Pujada Bay · Mati City</p>
                 </div>
@@ -66,8 +66,8 @@
                                         <span id="notification-count" class="absolute -right-1 -top-1 hidden h-4 w-4 rounded-full bg-red-500 text-[10px] font-bold text-white">0</span>
                                     </button>
                                     @include('layouts.partials.notification-dropdown')
-                                    <details class="group relative hidden lg:block">
-                                        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-transparent px-2 py-1.5 transition-colors hover:border-slate-200 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                                    <details data-workspace-menu name="workspace-menu" class="group relative hidden lg:block">
+                                        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-transparent px-2 py-1.5 transition-colors hover:border-slate-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700 [&::-webkit-details-marker]:hidden">
                                             <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full {{ auth()->user()->isAdministrator() ? 'bg-purple-100 text-purple-700' : 'bg-teal-100 text-teal-700' }}">
                                                 @if (auth()->user()->isAdministrator())
                                                     <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.9 8.1-7 10-4.1-1.9-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="m9.2 12 1.8 1.8 3.8-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -79,9 +79,9 @@
                                                 <span class="max-w-32 truncate text-sm font-semibold text-slate-700">{{ auth()->user()->name }}</span>
                                                 <span class="text-[10px] font-bold uppercase tracking-wider {{ auth()->user()->isAdministrator() ? 'text-purple-700' : 'text-teal-700' }}">{{ auth()->user()->isAdministrator() ? 'Administrator' : 'Researcher' }}</span>
                                             </span>
-                                            <svg viewBox="0 0 20 20" class="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                            <svg viewBox="0 0 20 20" class="h-4 w-4 text-slate-400 group-open:rotate-180 motion-safe:transition-transform" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
                                         </summary>
-                                        <div class="absolute right-0 top-full z-50 mt-3 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10">
+                                        <div data-workspace-panel class="absolute right-0 top-full z-50 mt-3 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10">
                                             <div class="border-b border-slate-100 px-3 pb-3 pt-2">
                                                 <p class="truncate text-sm font-semibold text-slate-800">{{ auth()->user()->name }}</p>
                                                 <p class="mt-0.5 truncate text-xs text-slate-500">{{ auth()->user()->email }}</p>
@@ -96,14 +96,14 @@
                                 </div>
                             @endauth
 
-                            <details class="relative lg:hidden">
-                                <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm">
+                            <details data-workspace-menu name="workspace-menu" class="group relative lg:hidden">
+                                <summary class="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700 [&::-webkit-details-marker]:hidden">
                                     Menu
-                                    <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" aria-hidden="true">
+                                    <svg viewBox="0 0 20 20" class="h-4 w-4 group-open:rotate-180 motion-safe:transition-transform" fill="none" aria-hidden="true">
                                         <path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
                                     </svg>
                                 </summary>
-                                <div class="absolute right-0 top-full z-50 mt-3 max-h-[calc(100dvh-6rem)] w-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10">
+                                <div data-workspace-panel class="absolute right-0 top-full z-50 mt-3 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10">
                                     @include('layouts.partials.navigation')
                                     @auth
                                         <div class="mt-3 border-t border-slate-100 pt-3">
@@ -132,7 +132,7 @@
                     </div>
                 </header>
 
-                <main id="main-content" class="mx-auto flex w-full max-w-[1480px] flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
+                <main id="main-content" data-workspace-content class="mx-auto flex w-full max-w-[1480px] flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
                     @yield('content')
                 </main>
 

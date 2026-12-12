@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreVideoRequest;
 use App\Models\MonitoringSession;
+use App\Models\ProcessingJob;
 use App\Models\Video;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -99,9 +100,10 @@ class VideoController extends Controller
         $sourcePath = $video->storage_path;
         $pendingPath = $sourcePath.'.deleting';
         $staged = false;
+        $processingDirectories = [];
 
         try {
-            $deleted = DB::transaction(function () use ($video, $disk, $sourcePath, $pendingPath, &$staged): bool {
+            $deleted = DB::transaction(function () use ($video, $disk, $sourcePath, $pendingPath, &$staged, &$processingDirectories): bool {
                 $lockedVideo = Video::query()->lockForUpdate()->find($video->getKey());
                 if ($lockedVideo === null) {
                     return true;
@@ -110,6 +112,12 @@ class VideoController extends Controller
                 if ($lockedVideo->retainedMonitoringSessions()->lockForUpdate()->exists()) {
                     return false;
                 }
+
+                $processingDirectories = ProcessingJob::query()
+                    ->whereIn('monitoring_session_id', $lockedVideo->monitoringSessions()->withTrashed()->select('id'))
+                    ->pluck('id')
+                    ->map(static fn (int|string $id): string => 'processing/jobs/'.$id)
+                    ->all();
 
                 if ($disk->exists($sourcePath) && ! $disk->move($sourcePath, $pendingPath)) {
                     throw new RuntimeException('The uploaded video could not be moved for deletion.');
@@ -135,7 +143,12 @@ class VideoController extends Controller
             return to_route('videos.index')->withErrors(['video' => 'This video is linked to a monitoring session.']);
         }
 
-        if (! $disk->delete([$pendingPath, $sourcePath.'.browser.webm', $sourcePath.'.converting.webm'])) {
+        $filesToDelete = [$pendingPath, $sourcePath.'.browser.webm', $sourcePath.'.converting.webm'];
+        foreach ($processingDirectories as $directory) {
+            $filesToDelete = [...$filesToDelete, ...$disk->allFiles($directory)];
+        }
+
+        if (! $disk->delete($filesToDelete)) {
             report(new RuntimeException('Could not clear all files after removing video '.$video->getKey().'.'));
 
             return to_route('videos.index')->withErrors(['video' => 'The video was removed from the library. Some files could not be cleared from storage.']);

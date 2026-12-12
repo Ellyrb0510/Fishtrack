@@ -9,13 +9,13 @@ if (header && hero) {
     const sections = [...new Set(links.map((link) => link.dataset.publicSection))]
         .map((id) => document.getElementById(id))
         .filter(Boolean);
-    const updateMotion = initializeLandingMotion(hero);
+    initializeLandingMotion(hero);
     let frame = 0;
     let currentSection;
 
     const updatePage = () => {
         frame = 0;
-        const heroBounds = hero.getBoundingClientRect();
+        const scrollTop = window.scrollY;
         const guide = header.offsetHeight + 24;
         let activeSection = hero.id;
 
@@ -26,11 +26,11 @@ if (header && hero) {
             activeSection = section.id;
         }
 
-        if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
+        if (scrollTop > 0 && scrollTop + window.innerHeight >= document.documentElement.scrollHeight - 2) {
             activeSection = sections.at(-1)?.id ?? activeSection;
         }
 
-        header.toggleAttribute('data-scrolled', window.scrollY > 20);
+        header.toggleAttribute('data-scrolled', scrollTop > 20);
         if (activeSection !== currentSection) {
             for (const link of links) {
                 if (link.dataset.publicSection === activeSection) {
@@ -41,7 +41,6 @@ if (header && hero) {
             }
             currentSection = activeSection;
         }
-        updateMotion(heroBounds);
     };
 
     const scheduleUpdate = () => {

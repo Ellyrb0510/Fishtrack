@@ -93,11 +93,90 @@ class SettingsTest extends TestCase
             ->assertSee('Blue-barred Parrotfish')
             ->assertSee('model-species/blue-barred-parrotfish.jpg')
             ->assertSee('Scarus ghobban')
-            ->assertSee('Unclassified Fish')
+            ->assertDontSee('Unclassified Fish')
             ->assertDontSee('model-species/unclassified-fish.jpg')
             ->assertDontSee('FISHTRACK_MODEL_PATH');
 
         Http::assertSent(fn (Request $request): bool => $request->url() === 'http://127.0.0.1:8100/model/status');
+    }
+
+    public function test_admin_settings_hides_the_unclassified_catalog_entry(): void
+    {
+        $administrator = User::factory()->create(['role' => User::AdministratorRole]);
+        FishSpecies::factory()->create([
+            'name' => 'Unclassified Fish',
+            'model_class_name' => 'Unidentified Catch',
+            'is_unclassified' => true,
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            '*127.0.0.1:8100/model/status' => Http::response([
+                'load_status' => 'loaded',
+                'class_names' => [
+                    ['class_id' => 0, 'name' => 'Unidentified Catch'],
+                    ['class_id' => 1, 'name' => 'Spiny Chromis'],
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($administrator)
+            ->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('Spiny Chromis')
+            ->assertDontSee('Unclassified Fish')
+            ->assertDontSee('Unidentified Catch');
+    }
+
+    public function test_settings_page_uses_the_seeded_catalog_when_roboflow_does_not_report_classes(): void
+    {
+        $user = User::factory()->create();
+        FishSpecies::factory()->create([
+            'name' => 'Spiny Chromis',
+            'model_class_name' => 'Spiny Chromis',
+            'description' => 'A model-supported reef fish.',
+        ]);
+        FishSpecies::factory()->create([
+            'name' => 'Unclassified Fish',
+            'model_class_name' => 'Unclassified Fish',
+            'is_unclassified' => true,
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            '*127.0.0.1:8100/model/status' => Http::response([
+                'availability' => 'available',
+                'load_status' => 'loaded',
+                'model_file' => 'fishtrack-workflow',
+                'device' => 'roboflow-cloud',
+                'class_names' => [],
+            ]),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('Spiny Chromis')
+            ->assertSee('A model-supported reef fish.')
+            ->assertSee('fishtrack-workflow')
+            ->assertDontSee('Unclassified Fish');
+    }
+
+    public function test_catalog_command_seeds_an_empty_catalog_without_overwriting_existing_species(): void
+    {
+        $this->artisan('fishtrack:seed-catalog')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('fish_species', 11);
+        FishSpecies::query()->where('slug', 'spiny-chromis')->update(['description' => 'Custom field notes.']);
+
+        $this->artisan('fishtrack:seed-catalog')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('fish_species', [
+            'slug' => 'spiny-chromis',
+            'description' => 'Custom field notes.',
+        ]);
     }
 
     public function test_user_can_save_private_preferences_and_the_site_prefills_new_sessions(): void

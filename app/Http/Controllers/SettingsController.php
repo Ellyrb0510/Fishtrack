@@ -14,10 +14,14 @@ class SettingsController extends Controller
     public function index(ModelConfidenceThreshold $modelConfidenceThreshold, DetectionModelCatalog $modelCatalog): View
     {
         $modelStatus = $modelCatalog->status();
+        $modelClasses = $modelCatalog->classes($modelStatus)->reject(
+            static fn (array $modelClass): bool => $modelClass['species']?->is_unclassified
+                || strcasecmp($modelClass['name'], 'Unclassified Fish') === 0,
+        );
 
         return view('settings.index', [
             'modelStatus' => $modelStatus,
-            'modelClasses' => $modelCatalog->classes($modelStatus),
+            'modelClasses' => $modelClasses,
             'modelConfidenceThreshold' => $modelConfidenceThreshold->current(),
         ]);
     }

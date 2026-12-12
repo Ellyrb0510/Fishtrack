@@ -71,4 +71,5 @@ class VideoProcessorCancellationTests(TestCase):
             writer.release.assert_called_once()
             self.assertFalse(annotated.exists())
             self.assertFalse(detections.exists())
+            self.assertFalse((output / marker).exists())
             self.assertEqual(source.read_bytes(), b"original video")

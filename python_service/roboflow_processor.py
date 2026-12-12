@@ -276,6 +276,8 @@ class RoboflowVideoProcessor(VideoProcessor):
             if not processing_completed or self._stop_requested(annotated_path.parent):
                 annotated_path.unlink(missing_ok=True)
                 detections_file_path.unlink(missing_ok=True)
+            for marker in ('cancel.requested', 'stop.requested'):
+                (annotated_path.parent / marker).unlink(missing_ok=True)
 
     def _infer_frame(self, frame: ndarray) -> list[dict[str, object]]:
         result = self.client.run_workflow(

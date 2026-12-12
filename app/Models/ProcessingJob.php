@@ -60,6 +60,11 @@ class ProcessingJob extends Model
         return 'processing/jobs/'.$this->getKey().'/cancel.requested';
     }
 
+    public function storageDirectoryPath(): string
+    {
+        return 'processing/jobs/'.$this->getKey();
+    }
+
     public function stopPath(): string
     {
         return 'processing/jobs/'.$this->getKey().'/stop.requested';

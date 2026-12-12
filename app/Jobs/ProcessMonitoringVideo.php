@@ -171,7 +171,8 @@ class ProcessMonitoringVideo implements ShouldQueue
         $disk->delete($detectionsPath);
 
         if ($completedJob === null) {
-            $disk->delete($annotatedVideoPath);
+            $terminalJob = ProcessingJobModel::query()->find($processingJob->getKey());
+            $this->clearProcessingArtifacts($processingJob, $terminalJob?->status === 'failed');
 
             return;
         }
@@ -251,12 +252,7 @@ class ProcessMonitoringVideo implements ShouldQueue
             return false;
         }
 
-        $disk->delete([
-            'processing/jobs/'.$processingJob->getKey().'/detections.jsonl',
-            'processing/jobs/'.$processingJob->getKey().'/annotated.mp4',
-            'processing/jobs/'.$processingJob->getKey().'/annotated.webm',
-            $processingJob->countingMethodPath(),
-        ]);
+        $this->clearProcessingArtifacts($processingJob, $processingJob->started_at !== null);
 
         $monitoringSession = $processingJob->monitoringSession;
         if ($monitoringSession instanceof MonitoringSession) {
@@ -264,5 +260,22 @@ class ProcessMonitoringVideo implements ShouldQueue
         }
 
         return true;
+    }
+
+    private function clearProcessingArtifacts(ProcessingJobModel $processingJob, bool $preserveStopMarker = false): void
+    {
+        $disk = Storage::disk('local');
+        $files = $disk->allFiles($processingJob->storageDirectoryPath());
+
+        if ($preserveStopMarker) {
+            $files = array_values(array_filter(
+                $files,
+                static fn (string $file): bool => $file !== $processingJob->stopPath(),
+            ));
+        }
+
+        if ($files !== []) {
+            $disk->delete($files);
+        }
     }
 }

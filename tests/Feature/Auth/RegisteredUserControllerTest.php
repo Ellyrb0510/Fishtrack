@@ -60,6 +60,15 @@ class RegisteredUserControllerTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_first_account_setup_can_be_enabled_in_production_for_deployment_bootstrap(): void
+    {
+        $this->app->detectEnvironment(static fn (): string => 'production');
+        config(['services.fishtrack.initial_registration' => true]);
+
+        $this->get(route('register'))
+            ->assertOk();
+    }
+
     public function test_first_account_setup_rejects_a_second_request_while_creation_is_in_progress(): void
     {
         $lock = Cache::lock('fishtrack:first-account-setup', 30);

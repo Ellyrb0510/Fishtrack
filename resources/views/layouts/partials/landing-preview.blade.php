@@ -1,5 +1,5 @@
 <section id="preview" aria-labelledby="preview-title" class="bg-[#f3f9f8]">
-    <div class="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+    <div class="reef-shell mx-auto flex max-w-7xl flex-col gap-8 px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
         <div data-landing-reveal class="flex flex-col gap-3">
             <p class="text-xs font-semibold tracking-[0.16em] text-lagoon-800 uppercase">System preview</p>
             <h2 id="preview-title" class="text-3xl leading-tight font-semibold tracking-tight text-[#08252d] sm:text-5xl">See what FishTrack sees.</h2>

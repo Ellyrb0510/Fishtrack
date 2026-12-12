@@ -28,8 +28,8 @@
 
         <a href="#main-content" class="sr-only z-50 rounded-lg bg-white px-4 py-3 text-sm font-semibold text-ocean-950 shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
 
-        <header data-public-header @unless ($isLanding) data-scrolled @endunless class="sticky top-0 z-40 border-b border-white/15 bg-[#041923]/25 text-white backdrop-blur-sm data-scrolled:bg-[#041923] motion-safe:transition-colors">
-            <div class="relative mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-6 px-5 sm:px-8 lg:px-12">
+        <header data-public-header @if ($isLanding) data-reef-header @else data-scrolled @endif class="sticky top-0 z-40 border-b border-white/15 bg-[#041923]/25 text-white backdrop-blur-sm data-scrolled:bg-[#041923] motion-safe:transition-colors">
+            <div class="relative mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-6 px-5 sm:px-8 lg:px-12 @if ($isLanding) reef-shell @endif">
                 <a href="{{ route('landing') }}" class="inline-flex shrink-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-200">
                     @include('layouts.partials.brand-mark', ['logoClasses' => 'size-9 rounded-lg', 'logoAsset' => 'fishtrack-mark.webp'])
                     <span class="text-xl font-semibold tracking-tight">FishTrack</span>
@@ -43,7 +43,7 @@
 
                 <div class="flex items-center gap-3">
                     <a href="{{ $accessUrl }}" class="reef-action inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/40 bg-[#041923]/60 px-3.5 text-sm font-semibold text-white hover:border-teal-200 hover:bg-[#12373e] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-200 sm:px-4">
-                        @auth Dashboard @else Login @endauth
+                        @auth Dashboard @else {{ $isLanding ? 'Sign up' : 'Login' }} @endauth
                         @include('layouts.partials.landing-icon', ['icon' => 'arrow', 'iconClasses' => 'reef-action-icon hidden size-4 text-teal-200 sm:block'])
                     </a>
 
@@ -72,7 +72,7 @@
         </main>
 
         <footer id="contact" class="bg-[#041923] text-white">
-            <div class="mx-auto max-w-7xl px-5 pt-14 pb-6 sm:px-8 lg:px-12">
+            <div class="mx-auto max-w-7xl px-5 pt-14 pb-6 sm:px-8 lg:px-12 @if ($isLanding) reef-shell @endif">
                 <div class="grid gap-10 pb-12 sm:grid-cols-2 lg:grid-cols-[1.25fr_0.8fr_1fr_1fr]">
                     <div class="flex flex-col items-start gap-4">
                         <a href="{{ route('landing') }}" class="inline-flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-200">

@@ -140,8 +140,6 @@
                             </div>
                             @if ($species?->description)
                                 <p class="text-xs leading-5 text-slate-600">{{ $species->description }}</p>
-                            @elseif ($species?->is_unclassified)
-                                <p class="text-xs leading-5 text-slate-600">Fish detected by the model without a supported species-level label.</p>
                             @else
                                 <p class="text-xs leading-5 text-slate-500">No additional species notes are configured.</p>
                             @endif

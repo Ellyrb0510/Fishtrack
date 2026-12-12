@@ -207,6 +207,34 @@ class VideoUploadTest extends TestCase
         Storage::disk('local')->assertMissing($video->storage_path);
     }
 
+    public function test_video_deletion_removes_processing_files_for_archived_failed_sessions(): void
+    {
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $video = Video::factory()->for($owner)->create();
+        $session = MonitoringSession::factory()->for($owner)->for($video)->create(['status' => 'failed']);
+        $job = ProcessingJob::factory()->for($session, 'monitoringSession')->create(['status' => 'failed']);
+        $session->delete();
+        $directory = 'processing/jobs/'.$job->id;
+        $files = [
+            $directory.'/preview.jpg',
+            $directory.'/progress.json',
+            $directory.'/stop.requested',
+            $directory.'/annotated.webm',
+        ];
+        foreach ($files as $file) {
+            Storage::disk('local')->put($file, 'processing artifact');
+        }
+
+        $this->actingAs($owner)
+            ->delete(route('videos.destroy', $video))
+            ->assertRedirectToRoute('videos.index')
+            ->assertSessionHas('status', 'Video deleted.');
+
+        Storage::disk('local')->assertMissing($files);
+        $this->assertDatabaseMissing('processing_jobs', ['id' => $job->id]);
+    }
+
     public function test_a_video_with_a_saved_analysis_cannot_be_deleted(): void
     {
         Storage::fake('local');

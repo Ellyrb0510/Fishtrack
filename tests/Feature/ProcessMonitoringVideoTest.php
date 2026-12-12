@@ -261,6 +261,67 @@ class ProcessMonitoringVideoTest extends TestCase
         $this->assertDatabaseCount('notifications', 1);
     }
 
+    public function test_zero_detection_results_publish_a_valid_empty_abundance_report(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $video = Video::factory()->for($user)->create();
+        $monitoringSession = MonitoringSession::factory()->for($user)->for($video)->create();
+        $processingJob = ProcessingJob::factory()->for($monitoringSession, 'monitoringSession')->create([
+            'status' => 'queued',
+        ]);
+        $unclassifiedFish = FishSpecies::factory()->create([
+            'name' => 'Unclassified Fish',
+            'slug' => 'unclassified-fish',
+            'model_class_name' => 'Unclassified Fish',
+            'is_unclassified' => true,
+        ]);
+        Storage::disk('local')->put($video->storage_path, 'source video');
+
+        $detectionsPath = 'processing/jobs/'.$processingJob->id.'/detections.jsonl';
+        $annotatedVideoPath = 'processing/jobs/'.$processingJob->id.'/annotated.webm';
+        Http::preventStrayRequests();
+        Http::fake([
+            '*127.0.0.1:8100/process' => static function () use ($detectionsPath, $annotatedVideoPath) {
+                Storage::disk('local')->put($annotatedVideoPath, 'annotated video');
+                Storage::disk('local')->put($detectionsPath, '');
+
+                return Http::response([
+                    'annotated_video_path' => $annotatedVideoPath,
+                    'detections_path' => $detectionsPath,
+                    'frames_processed' => 3,
+                    'source_frame_count' => 3,
+                    'model_sha256' => hash('sha256', 'reef model'),
+                    'detection_count' => 0,
+                    'track_count' => 0,
+                    'class_names' => [],
+                    'tracks' => [],
+                ]);
+            },
+        ]);
+
+        (new ProcessMonitoringVideo($processingJob->id))->handle(app(PersistVideoProcessingResults::class));
+
+        $this->assertDatabaseHas('processing_jobs', [
+            'id' => $processingJob->id,
+            'status' => 'completed',
+        ]);
+        $this->assertDatabaseHas('abundance_results', [
+            'processing_job_id' => $processingJob->id,
+            'fish_species_id' => $unclassifiedFish->id,
+            'class_label' => 'Unclassified Fish',
+            'detection_count' => 0,
+            'estimated_unique_fish' => 0,
+            'is_unclassified' => true,
+        ]);
+        $this->assertDatabaseHas('biodiversity_results', [
+            'processing_job_id' => $processingJob->id,
+            'observed_species_richness' => 0,
+            'classified_fish_count' => 0,
+            'excludes_unclassified' => true,
+        ]);
+    }
+
     #[DataProvider('invalidDetectionResults')]
     public function test_worker_rejects_invalid_detections_without_saving_partial_results(array $changes, int $reportedCount): void
     {
@@ -415,6 +476,9 @@ class ProcessMonitoringVideoTest extends TestCase
         $directory = 'processing/jobs/'.$run->id;
         $annotatedPath = $directory.'/annotated.webm';
         $detectionsPath = $directory.'/detections.jsonl';
+        $disk->put($directory.'/preview.jpg', 'preview');
+        $disk->put($directory.'/progress.json', '{}');
+        $disk->put($run->countingMethodPath(), 'method');
 
         Http::preventStrayRequests();
         Http::fake(['*127.0.0.1:8100/process' => static function () use ($disk, $annotatedPath, $detectionsPath) {
@@ -430,7 +494,14 @@ class ProcessMonitoringVideoTest extends TestCase
 
         $this->assertSame('failed', $run->refresh()->status);
         $disk->assertExists($directory.'/stop.requested');
-        $disk->assertMissing([$run->cancellationPath(), $annotatedPath, $detectionsPath]);
+        $disk->assertMissing([
+            $run->cancellationPath(),
+            $annotatedPath,
+            $detectionsPath,
+            $directory.'/preview.jpg',
+            $directory.'/progress.json',
+            $run->countingMethodPath(),
+        ]);
     }
 
     public function test_duplicate_delivery_leaves_in_progress_outputs_intact(): void

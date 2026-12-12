@@ -15,7 +15,8 @@ class AuthenticatedSessionController extends Controller
     public function create(): View
     {
         return view('auth.login', [
-            'registrationAvailable' => app()->environment(['local', 'testing'])
+            'registrationAvailable' => (app()->environment(['local', 'testing'])
+                || config('services.fishtrack.initial_registration'))
                 && ! User::query()->exists(),
         ]);
     }

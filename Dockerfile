@@ -51,6 +51,7 @@ RUN composer install \
 
 COPY . .
 COPY --from=frontend /var/www/html/public/build ./public/build
+COPY docker/start-fishtrack.sh /usr/local/bin/start-fishtrack
 
 RUN composer dump-autoload --no-dev --no-interaction --no-scripts --optimize \
     && php artisan package:discover --ansi \
@@ -61,10 +62,11 @@ RUN composer dump-autoload --no-dev --no-interaction --no-scripts --optimize \
         storage/framework/sessions \
         storage/framework/views \
         storage/logs \
+        /var/lib/fishtrack/private \
     && chmod -R ug+rwx bootstrap/cache storage
 
 ENV PORT=10000
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "set -e; php artisan migrate --force --no-interaction; /opt/fishtrack-python/bin/uvicorn main:app --app-dir python_service --host 127.0.0.1 --port 8100 & php artisan queue:work database --sleep=1 --tries=1 --timeout=82800 --no-interaction & exec php artisan serve --host=0.0.0.0 --port=\"${PORT:-10000}\" --no-reload"]
+CMD ["bash", "/usr/local/bin/start-fishtrack"]

@@ -1,7 +1,3 @@
-.reef-backdrop {
-    transform: translate3d(0, var(--reef-offset, 0px), 0);
-}
-
 .reef-video {
     opacity: 0;
 }
@@ -67,21 +63,27 @@
     height: 1px;
     background-color: currentColor;
     opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left;
     content: '';
 }
 
-.reef-nav-link[aria-current='location']::after {
+.reef-nav-link:is(:hover, :focus-visible, [aria-current='location'])::after {
     opacity: 1;
+    transform: scaleX(1);
 }
 
 @media (prefers-reduced-motion: no-preference) {
     .reef-video {
-        transition: opacity 850ms ease;
+        transition: opacity 520ms ease-out;
     }
 
-    .reef-nav-link,
     .reef-nav-link::after {
-        transition: color 180ms ease, opacity 180ms ease;
+        transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+
+    .reef-nav-link {
+        transition: color 180ms ease;
     }
 
     .reef-action {
@@ -91,26 +93,10 @@
     .reef-motion-control {
         transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
     }
-
-    [data-reef-motion-active] .reef-light::before {
-        animation: reef-light-shift 17s ease-in-out infinite alternate;
-    }
-
-    [data-reef-motion-active] .reef-particles::before {
-        animation: reef-particle-drift 26s ease-in-out infinite alternate;
-    }
-
-    [data-reef-motion-active] .reef-particles::after {
-        animation: reef-particle-drift 37s ease-in-out infinite alternate-reverse;
-    }
-
-    [data-reef-motion-active] .reef-scroll-arrow {
-        animation: reef-scroll-nudge 2.6s ease-in-out infinite;
-    }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    html:not([data-reef-motion-paused]) .reef-action:hover {
+    .reef-action:hover {
         box-shadow: 0 8px 20px rgb(2 21 29 / 0.24);
         transform: translateY(-2px);
     }
@@ -119,8 +105,8 @@
         transition: transform 200ms ease;
     }
 
-    html:not([data-reef-motion-paused]) .reef-action:hover .reef-action-icon {
-        transform: translateX(3px);
+    .reef-action:is(:hover, :focus-visible) .reef-action-icon {
+        transform: translateX(4px);
     }
 
     .reef-motion-control:hover {
@@ -128,25 +114,120 @@
     }
 }
 
-html[data-reef-motion-paused] {
-    scroll-behavior: auto;
+@media (min-width: 64rem) {
+    .reef-shell {
+        --reef-gutter: clamp(3rem, 5vw, 6rem);
+        width: min(calc(100% - 2 * var(--reef-gutter)), 96rem);
+        max-width: none;
+        padding-inline: 0;
+    }
+
+    .reef-hero-frame {
+        --reef-hero-bottom: clamp(2.25rem, 5svh, 4rem);
+        min-height: 100svh;
+        padding-block: clamp(7rem, 14svh, 13rem) clamp(7rem, 15svh, 13rem);
+    }
+
+    .reef-hero-copy {
+        max-width: min(100%, 57rem);
+        gap: clamp(1.25rem, 2.8svh, 2rem);
+    }
+
+    .reef-hero-title {
+        font-size: clamp(3.75rem, 0.7rem + 4.65vw, 7rem);
+        text-wrap: wrap;
+    }
+
+    .reef-hero-description {
+        max-width: 35rem;
+    }
+
+    .reef-hero-footer,
+    .reef-scroll-link {
+        bottom: var(--reef-hero-bottom);
+    }
+
+    .reef-scrim {
+        background: linear-gradient(90deg, rgb(4 25 35 / 0.94), rgb(4 25 35 / 0.86) 30%, rgb(4 25 35 / 0.48) 62%, rgb(4 25 35 / 0.08) 100%);
+    }
+
+    .reef-vignette {
+        background: linear-gradient(180deg, rgb(4 25 35 / 0.58), transparent 28%, transparent 71%, rgb(4 25 35 / 0.7));
+    }
+
+    [data-reef-header] {
+        background-color: rgb(4 25 35 / 0.35);
+        backdrop-filter: none;
+    }
+
+    [data-reef-header][data-scrolled] {
+        border-color: rgb(153 246 228 / 0.14);
+        background-color: #061e29;
+    }
+
+    @supports (backdrop-filter: blur(1px)) {
+        [data-reef-header][data-scrolled] {
+            background-color: rgb(4 25 35 / 0.87);
+            backdrop-filter: blur(14px) saturate(115%);
+        }
+    }
 }
 
-html[data-reef-motion-paused] .reef-video {
-    transition: none;
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+    [data-landing-hero] {
+        --reef-reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reef-title-mask {
+        display: block;
+        overflow: clip;
+        overflow-clip-margin: 0.08em;
+    }
+
+    .reef-title-mask > span {
+        display: block;
+        animation: reef-title-enter 840ms var(--reef-reveal-ease) 90ms backwards;
+    }
+
+    .reef-title-mask + .reef-title-mask > span {
+        animation-delay: 185ms;
+    }
+
+    .reef-hero-tagline,
+    .reef-hero-description,
+    .reef-hero-actions > a,
+    .reef-site-badge {
+        animation: reef-content-enter 590ms var(--reef-reveal-ease) var(--reef-reveal-delay, 30ms) backwards;
+    }
+
+    .reef-hero-description { --reef-reveal-delay: 300ms; }
+    .reef-hero-actions > a { --reef-reveal-delay: 380ms; }
+    .reef-hero-actions > a + a { --reef-reveal-delay: 445ms; }
+    .reef-site-badge { --reef-reveal-delay: 510ms; }
+
+    .reef-hero-actions:focus-within > a {
+        animation: none;
+    }
+
+    [data-reef-header] {
+        transition-duration: 260ms;
+    }
+
+    .reef-scroll-arrow {
+        transition: transform 220ms var(--reef-reveal-ease);
+    }
+
+    .reef-scroll-link:is(:hover, :focus-visible) .reef-scroll-arrow {
+        transform: translateY(4px);
+    }
 }
 
-@keyframes reef-light-shift {
-    from { opacity: 0.64; transform: rotate(-4deg) scale(1.01); }
-    to { opacity: 0.96; transform: rotate(3deg) scale(1.08); }
+@keyframes reef-title-enter {
+    from { transform: translateY(115%); }
+    to { transform: translateY(0); }
 }
 
-@keyframes reef-particle-drift {
-    from { transform: translate3d(-9px, 16px, 0); }
-    to { transform: translate3d(10px, -16px, 0); }
-}
-
-@keyframes reef-scroll-nudge {
-    0%, 55%, 100% { transform: translateY(0); }
-    72% { transform: translateY(4px); }
+@keyframes reef-content-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
