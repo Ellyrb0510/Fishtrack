@@ -18,6 +18,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libicu-dev \
         libglib2.0-0 \
+        libgl1 \
         libonig-dev \
         libpq-dev \
         libzip-dev \
