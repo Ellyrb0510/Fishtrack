@@ -27,7 +27,7 @@ stop_children() {
 trap stop_children EXIT INT TERM
 
 set +e
-wait -n "${child_pids[@]}"
+wait "$web_pid"
 exit_code=$?
 set -e
 

@@ -36,7 +36,9 @@ COPY python_service/requirements-render.txt /tmp/fishtrack-python-requirements.t
 
 RUN python3 -m venv /opt/fishtrack-python \
     && /opt/fishtrack-python/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/fishtrack-python/bin/pip install --no-cache-dir -r /tmp/fishtrack-python-requirements.txt
+    && /opt/fishtrack-python/bin/pip install --no-cache-dir -r /tmp/fishtrack-python-requirements.txt \
+    && /opt/fishtrack-python/bin/pip uninstall --yes opencv-python opencv-contrib-python \
+    && /opt/fishtrack-python/bin/pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless==4.11.0.86
 
 WORKDIR /var/www/html
 
