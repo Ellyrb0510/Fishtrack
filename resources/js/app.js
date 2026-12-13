@@ -261,51 +261,112 @@ const uploadForm = document.querySelector('[data-video-upload-form]');
 
 if (uploadForm instanceof HTMLFormElement) {
     const fileInput = uploadForm.querySelector('[data-video-file]');
+    const selection = uploadForm.querySelector('[data-video-selection]');
+    const dropzone = uploadForm.querySelector('[data-video-dropzone]');
+    const dropHint = uploadForm.querySelector('[data-video-drop-hint]');
     const selectedFilePanel = uploadForm.querySelector('[data-video-selected]');
+    const actions = uploadForm.querySelector('[data-video-actions]');
     const filenameLabel = uploadForm.querySelector('[data-video-filename]');
     const filesizeLabel = uploadForm.querySelector('[data-video-filesize]');
+    const durationLabel = uploadForm.querySelector('[data-video-duration]');
     const preview = uploadForm.querySelector('[data-video-preview]');
+    const previewError = uploadForm.querySelector('[data-video-preview-error]');
+    const removeButton = uploadForm.querySelector('[data-video-remove]');
+    const serverError = uploadForm.querySelector('[data-server-error]');
     const errorMessage = uploadForm.querySelector('[data-video-error]');
     const statusMessage = uploadForm.querySelector('[data-video-status]');
     const progressWrap = uploadForm.querySelector('[data-video-progress-wrap]');
+    const progressStatus = uploadForm.querySelector('[data-video-progress-status]');
     const progressBar = uploadForm.querySelector('[data-video-progress]');
     const progressLabel = uploadForm.querySelector('[data-video-progress-label]');
     const submitButton = uploadForm.querySelector('[data-video-submit]');
     const cancelButton = uploadForm.querySelector('[data-video-cancel]');
+    const uploadDescription = uploadForm.querySelector('[data-video-upload-description]');
     const maxBytes = Number(uploadForm.dataset.maxBytes);
     const indexUrl = uploadForm.dataset.indexUrl;
+    let selectedFile = null;
     let previewUrl = null;
     let activeUpload = null;
 
     if (fileInput instanceof HTMLInputElement &&
+        selection instanceof HTMLElement &&
+        dropzone instanceof HTMLElement &&
+        dropHint instanceof HTMLElement &&
         selectedFilePanel instanceof HTMLElement &&
+        actions instanceof HTMLElement &&
         filenameLabel instanceof HTMLElement &&
         filesizeLabel instanceof HTMLElement &&
+        durationLabel instanceof HTMLElement &&
         preview instanceof HTMLVideoElement &&
+        previewError instanceof HTMLElement &&
+        removeButton instanceof HTMLButtonElement &&
         errorMessage instanceof HTMLElement &&
         statusMessage instanceof HTMLElement &&
         progressWrap instanceof HTMLElement &&
+        progressStatus instanceof HTMLElement &&
         progressBar instanceof HTMLProgressElement &&
         progressLabel instanceof HTMLElement &&
         submitButton instanceof HTMLButtonElement &&
-        cancelButton instanceof HTMLButtonElement) {
+        cancelButton instanceof HTMLButtonElement &&
+        uploadDescription instanceof HTMLElement) {
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let resizeAnimation = null;
+        let dragDepth = 0;
+
+        const resizeSelection = (update) => {
+            if (reducedMotion.matches) {
+                resizeAnimation?.cancel();
+                update();
+                return;
+            }
+
+            const oldHeight = selection.getBoundingClientRect().height;
+            resizeAnimation?.cancel();
+            update();
+            const newHeight = selection.getBoundingClientRect().height;
+
+            if (oldHeight !== newHeight) {
+                resizeAnimation = selection.animate([
+                    { height: `${oldHeight}px`, overflow: 'clip' },
+                    { height: `${newHeight}px`, overflow: 'clip' },
+                ], { duration: 200, easing: 'ease-out' });
+            }
+        };
+
+        const setUploading = (uploading) => {
+            fileInput.disabled = uploading;
+            removeButton.disabled = uploading;
+            submitButton.disabled = uploading;
+            submitButton.hidden = uploading;
+            cancelButton.hidden = !uploading;
+            uploadDescription.hidden = uploading;
+            progressWrap.hidden = !uploading;
+        };
+
         cancelButton.addEventListener('click', () => activeUpload?.abort());
         const clearError = () => {
             errorMessage.textContent = '';
-            errorMessage.classList.add('hidden');
+            serverError?.remove();
         };
 
-        const showError = (message) => {
+        const showError = (message, { insidePreview = false } = {}) => {
+            serverError?.remove();
+            if (insidePreview) {
+                progressWrap.after(errorMessage);
+            } else if (errorMessage.parentElement === selectedFilePanel) {
+                statusMessage.before(errorMessage);
+            }
             errorMessage.textContent = message;
-            errorMessage.classList.remove('hidden');
             statusMessage.textContent = '';
-            progressWrap.classList.add('hidden');
-            progressWrap.classList.remove('flex');
-            progressBar.value = 0;
-            progressLabel.textContent = '0%';
-            submitButton.disabled = false;
-            fileInput.disabled = false;
-            cancelButton.hidden = true;
+        };
+
+        const showUploadError = (message, options) => {
+            const restoreFocus = document.activeElement === cancelButton;
+            setUploading(false);
+            showError(message, options);
+            if (restoreFocus) {
+                submitButton.focus({ preventScroll: true });
+            }
         };
 
         try {
@@ -319,78 +380,176 @@ if (uploadForm instanceof HTMLFormElement) {
         }
 
         const releasePreview = () => {
-            preview.pause();
-            preview.removeAttribute('src');
-            preview.load();
-
             if (previewUrl !== null) {
+                preview.pause();
+                preview.removeAttribute('src');
+                preview.load();
                 URL.revokeObjectURL(previewUrl);
                 previewUrl = null;
             }
         };
 
-        fileInput.addEventListener('change', () => {
-            clearError();
-            statusMessage.textContent = '';
-            releasePreview();
-
-            const file = fileInput.files?.[0];
-
-            if (!file) {
-                selectedFilePanel.classList.add('hidden');
-                preview.classList.add('hidden');
-                filenameLabel.textContent = '';
-                filesizeLabel.textContent = '';
+        preview.addEventListener('durationchange', () => {
+            const duration = preview.duration;
+            if (previewUrl === null || !Number.isFinite(duration) || duration < 0) {
+                durationLabel.hidden = true;
                 return;
             }
 
+            const totalSeconds = Math.floor(duration);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor(totalSeconds / 60) % 60;
+            const seconds = String(totalSeconds % 60).padStart(2, '0');
+            durationLabel.textContent = hours === 0
+                ? `· ${minutes}:${seconds}`
+                : `· ${hours}:${String(minutes).padStart(2, '0')}:${seconds}`;
+            durationLabel.hidden = false;
+        });
+
+        preview.addEventListener('error', () => {
+            if (previewUrl !== null && preview.error) {
+                resizeSelection(() => {
+                    preview.hidden = true;
+                    previewError.hidden = false;
+                });
+            }
+        });
+
+        const selectVideo = (files) => {
+            if (activeUpload !== null || !files?.length) {
+                return;
+            }
+
+            if (files.length !== 1) {
+                showError('Choose one video at a time.');
+                return;
+            }
+
+            const [file] = files;
+            if (!/\.(mp4|mov|avi|mkv|webm)$/i.test(file.name)) {
+                showError('Choose an MP4, MOV, AVI, MKV, or WebM video.');
+                return;
+            }
             if (file.size > maxBytes) {
-                fileInput.value = '';
-                selectedFilePanel.classList.add('hidden');
                 showError('This file is larger than the 2 GB upload limit.');
                 return;
             }
+            if (file.size === 0) {
+                showError('This video file is empty. Choose a different video.');
+                return;
+            }
 
-            selectedFilePanel.classList.remove('hidden');
-            filenameLabel.textContent = file.name;
-            filesizeLabel.textContent = `${(file.size / 1048576).toFixed(1)} MB`;
-            previewUrl = URL.createObjectURL(file);
-            preview.src = previewUrl;
-            preview.classList.remove('hidden');
+            const firstSelection = selectedFile === null;
+            clearError();
+            statusMessage.textContent = '';
+            resizeSelection(() => {
+                releasePreview();
+                selectedFile = file;
+                filenameLabel.textContent = file.name;
+                filesizeLabel.textContent = file.size >= 1048576
+                    ? `${(file.size / 1048576).toFixed(1)} MB`
+                    : `${Math.ceil(file.size / 1024)} KB`;
+                durationLabel.hidden = true;
+                previewError.hidden = true;
+                preview.hidden = false;
+                previewUrl = URL.createObjectURL(file);
+                preview.src = previewUrl;
+                dropzone.hidden = true;
+                selectedFilePanel.hidden = false;
+            });
+
+            if (firstSelection) {
+                if (!reducedMotion.matches) {
+                    selectedFilePanel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+                    actions.animate([
+                        { opacity: 0, transform: 'translateY(4px)' },
+                        { opacity: 1, transform: 'translateY(0)' },
+                    ], { duration: 200, easing: 'ease-out' });
+                }
+                submitButton.focus({ preventScroll: true });
+            }
+        };
+
+        fileInput.addEventListener('change', () => {
+            selectVideo(fileInput.files);
+            fileInput.value = '';
         });
+        removeButton.addEventListener('click', () => {
+            clearError();
+            statusMessage.textContent = '';
+            resizeSelection(() => {
+                selectedFile = null;
+                releasePreview();
+                selectedFilePanel.hidden = true;
+                dropzone.hidden = false;
+            });
+            if (!reducedMotion.matches) {
+                dropzone.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+            }
+            fileInput.focus({ preventScroll: true });
+        });
+
+        const isFileDrag = (event) => event.dataTransfer?.types.includes('Files');
+
+        selection.addEventListener('dragenter', (event) => {
+            if (isFileDrag(event)) {
+                event.preventDefault();
+                dragDepth++;
+                dropzone.toggleAttribute('data-dragging', activeUpload === null);
+            }
+        });
+        selection.addEventListener('dragover', (event) => {
+            if (isFileDrag(event)) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = activeUpload === null ? 'copy' : 'none';
+            }
+        });
+        selection.addEventListener('dragleave', () => {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) {
+                dropzone.removeAttribute('data-dragging');
+            }
+        });
+        selection.addEventListener('drop', (event) => {
+            if (isFileDrag(event)) {
+                event.preventDefault();
+                dragDepth = 0;
+                dropzone.removeAttribute('data-dragging');
+                selectVideo(event.dataTransfer.files);
+            }
+        });
+
+        // Keep the accepted file independently of the picker and drag-and-drop inputs.
+        fileInput.required = false;
+        dropHint.classList.remove('hidden');
 
         uploadForm.addEventListener('submit', (event) => {
             event.preventDefault();
 
-            if (submitButton.disabled) {
+            if (activeUpload !== null || submitButton.disabled) {
                 return;
             }
 
-            const file = fileInput.files?.[0];
-
-            if (!file) {
+            if (selectedFile === null) {
                 showError('Choose a video file before uploading.');
                 return;
             }
 
-            if (file.size > maxBytes) {
-                showError('This file is larger than the 2 GB upload limit.');
-                return;
-            }
-
             const formData = new FormData(uploadForm);
+            formData.set('video', selectedFile);
+            const shouldFocusCancel = document.activeElement === submitButton;
             clearError();
-            submitButton.disabled = true;
-            fileInput.disabled = true;
-            progressWrap.classList.remove('hidden');
-            progressWrap.classList.add('flex');
+            statusMessage.textContent = '';
             progressBar.value = 0;
             progressLabel.textContent = '0%';
-            statusMessage.textContent = 'Starting upload…';
+            progressStatus.textContent = 'Uploading video...';
+            setUploading(true);
+            if (shouldFocusCancel) {
+                cancelButton.focus({ preventScroll: true });
+            }
 
             const request = new XMLHttpRequest();
             activeUpload = request;
-            cancelButton.hidden = false;
             let inactivityTimer;
             let uploadFinished = false;
             let stalled = false;
@@ -412,7 +571,8 @@ if (uploadForm instanceof HTMLFormElement) {
             request.upload.addEventListener('progress', (progressEvent) => {
                 armInactivityTimer();
                 if (!progressEvent.lengthComputable) {
-                    statusMessage.textContent = 'Uploading video…';
+                    progressBar.removeAttribute('value');
+                    progressLabel.textContent = '';
                     return;
                 }
 
@@ -420,13 +580,14 @@ if (uploadForm instanceof HTMLFormElement) {
                 uploadFinished = progressEvent.loaded >= progressEvent.total;
                 progressBar.value = percent;
                 progressLabel.textContent = `${percent}%`;
-                statusMessage.textContent = percent === 100 ? 'Finishing upload…' : 'Uploading video…';
             });
 
             request.upload.addEventListener('load', () => {
                 uploadFinished = true;
                 armInactivityTimer();
-                statusMessage.textContent = 'Finishing upload…';
+                progressBar.value = 100;
+                progressLabel.textContent = '100%';
+                progressStatus.textContent = 'Finishing upload…';
             });
 
             request.addEventListener('load', () => {
@@ -452,19 +613,19 @@ if (uploadForm instanceof HTMLFormElement) {
                 }
 
                 if (request.status === 413) {
-                    showError('The server rejected this upload because the file is too large.');
+                    showUploadError('The server rejected this upload because the file is too large.');
                     return;
                 }
 
                 const validationMessage = Object.values(response.errors ?? {})
                     .flat()
                     .find((message) => typeof message === 'string');
-                showError(validationMessage ?? response.message ?? 'The upload failed. Please try again.');
+                showUploadError(validationMessage ?? response.message ?? 'The upload failed. Please try again.');
             });
 
             request.addEventListener('error', () => {
                 finishRequest();
-                showError(uploadFinished
+                showUploadError(uploadFinished
                     ? 'The upload response was lost. Check the video library before trying again.'
                     : 'The upload could not reach the server. Check your connection and try again.');
             });
@@ -472,9 +633,11 @@ if (uploadForm instanceof HTMLFormElement) {
             request.addEventListener('abort', () => {
                 finishRequest();
                 if (uploadFinished) {
-                    showError('The upload response did not arrive. Check the video library before trying again.');
+                    showUploadError('The upload response did not arrive. Check the video library before trying again.');
+                } else if (stalled) {
+                    showUploadError('The upload stopped making progress. Try again when your connection is stable.');
                 } else {
-                    showError(stalled ? 'The upload stopped making progress. Try again when your connection is stable.' : 'The upload was canceled.');
+                    showUploadError('The upload was canceled.', { insidePreview: true });
                 }
             });
 

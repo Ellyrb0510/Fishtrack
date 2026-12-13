@@ -149,6 +149,38 @@ class MonitoringSessionTest extends TestCase
             ->assertViewHas('recentSessions', fn ($sessions): bool => $sessions->count() === 1);
     }
 
+    public function test_user_can_search_their_monitoring_sessions_by_title_site_or_video(): void
+    {
+        $user = User::factory()->create();
+        $matchingVideo = Video::factory()->for($user)->create(['original_filename' => 'north-reef.mp4']);
+        $otherVideo = Video::factory()->for($user)->create(['original_filename' => 'south-reef.mp4']);
+        MonitoringSession::factory()->for($user)->for($matchingVideo)->create(['title' => 'Transect review']);
+        MonitoringSession::factory()->for($user)->for($otherVideo)->create(['title' => 'Transect review']);
+
+        $this->actingAs($user)->get(route('monitoring-sessions.index', ['q' => 'north']))
+            ->assertOk()
+            ->assertSee('north-reef.mp4')
+            ->assertSee('href="'.route('videos.preview', $matchingVideo).'"', false)
+            ->assertDontSee('href="'.route('videos.preview', $otherVideo).'"', false)
+            ->assertSee('name="q"', false)
+            ->assertViewHas('search', 'north');
+    }
+
+    public function test_user_can_filter_their_monitoring_sessions_by_status(): void
+    {
+        $user = User::factory()->create();
+        $video = Video::factory()->for($user)->create();
+        MonitoringSession::factory()->for($user)->for($video)->create(['title' => 'Processing survey', 'status' => 'processing']);
+        MonitoringSession::factory()->for($user)->for($video)->create(['title' => 'Draft survey', 'status' => 'draft']);
+
+        $this->actingAs($user)->get(route('monitoring-sessions.index', ['status' => 'processing']))
+            ->assertOk()
+            ->assertSee('Processing survey')
+            ->assertDontSee('Draft survey')
+            ->assertSee('<option value="processing" selected>', false)
+            ->assertViewHas('status', 'processing');
+    }
+
     public function test_owner_can_update_and_remove_a_draft_session(): void
     {
         $user = User::factory()->create();

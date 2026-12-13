@@ -74,6 +74,20 @@ class VideoUploadTest extends TestCase
             ->assertViewHas('uploadedVideoCount', 1);
     }
 
+    public function test_video_library_can_search_the_signed_in_users_uploads_by_filename(): void
+    {
+        $user = User::factory()->create();
+        Video::factory()->for($user)->create(['original_filename' => 'north-reef.mp4']);
+        Video::factory()->for($user)->create(['original_filename' => 'south-transect.mp4']);
+
+        $this->actingAs($user)->get(route('videos.index', ['search' => 'north']))
+            ->assertOk()
+            ->assertSee('north-reef.mp4')
+            ->assertDontSee('south-transect.mp4')
+            ->assertSee('name="search"', false)
+            ->assertViewHas('search', 'north');
+    }
+
     public function test_video_library_links_to_the_newest_current_session(): void
     {
         $user = User::factory()->create();

@@ -6,6 +6,7 @@ use App\Http\Requests\StoreVideoRequest;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -26,6 +28,8 @@ class VideoController extends Controller
     {
         Gate::authorize('viewAny', Video::class);
 
+        $query = $request->query('search');
+        $search = is_string($query) ? Str::limit(trim($query), 150, '') : '';
         $user = $request->user();
         $videos = $user->videos()
             ->withExists('retainedMonitoringSessions')
@@ -37,10 +41,14 @@ class VideoController extends Controller
                     ->latest('monitoring_sessions.id')
                     ->limit(1),
             ])
+            ->when($search !== '', static function (Builder $videos) use ($search): void {
+                $videos->whereLike('original_filename', '%'.$search.'%');
+            })
             ->latest()
-            ->paginate(8);
+            ->paginate(8)
+            ->withQueryString();
 
-        return view('videos.index', compact('videos'));
+        return view('videos.index', compact('videos', 'search'));
     }
 
     public function store(StoreVideoRequest $request): RedirectResponse|JsonResponse

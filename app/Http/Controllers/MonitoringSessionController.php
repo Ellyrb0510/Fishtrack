@@ -9,11 +9,13 @@ use App\Http\Requests\UpdateMonitoringSessionRequest;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -27,12 +29,36 @@ class MonitoringSessionController extends Controller
         $user = $request->user();
         $videos = $user->videos()->latest()->get();
         $selectedVideoId = $videos->find($request->integer('video_id', strict: true))?->getKey();
+        $query = $request->query('q');
+        $search = is_string($query) ? Str::limit(trim($query), 150, '') : '';
+        $status = $request->query('status');
+        $statuses = ['draft', 'queued', 'processing', 'completed', 'failed', 'cancelled'];
+        $status = is_string($status) && in_array($status, $statuses, true) ? $status : '';
+
+        $sessions = $user->monitoringSessions()
+            ->with('video')
+            ->withExists('processingJobs')
+            ->when($search !== '', static function (Builder $sessions) use ($search): void {
+                $sessions->where(static function (Builder $sessions) use ($search): void {
+                    $sessions->whereLike('title', '%'.$search.'%')
+                        ->orWhereLike('study_site', '%'.$search.'%')
+                        ->orWhereHas('video', static fn (Builder $videos): Builder => $videos->whereLike('original_filename', '%'.$search.'%'));
+                });
+            })
+            ->when($status !== '', static fn (Builder $sessions): Builder => $sessions->where('status', $status))
+            ->latest()
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
 
         return view('monitoring-sessions.index', [
-            'sessions' => $user->monitoringSessions()->with('video')->withExists('processingJobs')->latest()->latest('id')->paginate(10),
+            'sessions' => $sessions,
             'videos' => $videos,
             'selectedVideoId' => $selectedVideoId,
             'defaultStudySite' => $user->preferred_study_site,
+            'search' => $search,
+            'status' => $status,
+            'statuses' => $statuses,
         ]);
     }
 

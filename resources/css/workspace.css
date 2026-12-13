@@ -1,3 +1,8 @@
+/* The native file field reveals the actions when JavaScript is unavailable. */
+[data-video-selection]:not(:has([data-video-file]:required:valid, [data-video-selected]:not([hidden]))) [data-video-actions] {
+    display: none;
+}
+
 @media screen and (prefers-reduced-motion: no-preference) {
     [data-workspace-content] {
         animation: workspace-content-enter 240ms cubic-bezier(0.22, 1, 0.36, 1);
