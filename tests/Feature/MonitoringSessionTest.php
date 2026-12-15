@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\User;
 use App\Models\Video;
@@ -69,8 +70,6 @@ class MonitoringSessionTest extends TestCase
             'study_site' => 'Pujada Bay, Barangay Bobon',
             'survey_date' => '2026-01-15',
             'notes' => 'Survey began near the eastern marker.',
-            'sampling_protocol' => 'bobon-transect-v1',
-            'sampling_effort_seconds' => 360,
         ]);
 
         $session = $user->monitoringSessions()->sole();
@@ -90,24 +89,12 @@ class MonitoringSessionTest extends TestCase
             'video_id' => $video->id,
             'title' => 'North reef transect',
             'status' => 'draft',
-            'sampling_protocol' => 'bobon-transect-v1',
-            'sampling_effort_seconds' => 360,
         ]);
-    }
-
-    public function test_sampling_records_require_a_protocol_and_positive_whole_seconds(): void
-    {
-        $user = User::factory()->create();
-        $video = Video::factory()->for($user)->create();
-
-        $this->actingAs($user)->postJson(route('monitoring-sessions.store'), [
-            'video_id' => $video->id,
-            'title' => 'North reef transect',
-            'study_site' => 'Pujada Bay, Barangay Bobon',
-            'sampling_effort_seconds' => -12,
-        ])->assertUnprocessable()->assertJsonValidationErrors(['sampling_protocol', 'sampling_effort_seconds']);
-
-        $this->assertDatabaseCount('monitoring_sessions', 0);
+        $this->assertDatabaseHas('activities', [
+            'event' => Activity::MonitoringSessionCreated,
+            'actor_id' => $user->id,
+            'subject_id' => $session->id,
+        ]);
     }
 
     public function test_user_cannot_create_a_session_for_another_users_video(): void
@@ -193,8 +180,6 @@ class MonitoringSessionTest extends TestCase
                 'study_site' => 'South transect',
                 'survey_date' => '2026-02-10',
                 'notes' => 'Updated field notes.',
-                'sampling_protocol' => 'south-transect-v2',
-                'sampling_effort_seconds' => 180,
             ])
             ->assertRedirect(route('monitoring-sessions.index'));
 
@@ -203,8 +188,6 @@ class MonitoringSessionTest extends TestCase
             'title' => 'Updated survey name',
             'study_site' => 'South transect',
             'status' => 'draft',
-            'sampling_protocol' => 'south-transect-v2',
-            'sampling_effort_seconds' => 180,
         ]);
 
         $this->delete(route('monitoring-sessions.destroy', $monitoringSession))

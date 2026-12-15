@@ -4,20 +4,68 @@ import './public-navigation.js';
 import './login.js';
 import './workspace-navigation.js';
 
-const passwordToggle = document.querySelector('[data-password-toggle]');
-const passwordInput = document.getElementById(passwordToggle?.getAttribute('aria-controls') ?? '');
+document.querySelectorAll('[data-password-toggle]').forEach((passwordToggle) => {
+    const passwordInput = document.getElementById(passwordToggle.getAttribute('aria-controls') ?? '');
 
-if (passwordToggle instanceof HTMLButtonElement && passwordInput instanceof HTMLInputElement) {
-    passwordToggle.addEventListener('click', () => {
-        const showPassword = passwordInput.type === 'password';
-        passwordInput.type = showPassword ? 'text' : 'password';
-        passwordToggle.toggleAttribute('data-password-visible', showPassword);
-        passwordToggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+    if (passwordToggle instanceof HTMLButtonElement && passwordInput instanceof HTMLInputElement) {
+        passwordToggle.addEventListener('click', () => {
+            const showPassword = passwordInput.type === 'password';
+            passwordInput.type = showPassword ? 'text' : 'password';
+            passwordToggle.toggleAttribute('data-password-visible', showPassword);
+            passwordToggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+        });
+
+        passwordInput.dataset.visibilityToggle = '';
+        passwordToggle.hidden = false;
+    }
+});
+
+document.querySelectorAll('[data-admin-user-form]').forEach((adminUserForm) => {
+    if (!(adminUserForm instanceof HTMLFormElement)) {
+        return;
+    }
+
+    const passwordInput = adminUserForm.querySelector('[data-password-input]');
+    const confirmationInput = adminUserForm.querySelector('[data-password-confirmation]');
+    const mismatchError = adminUserForm.querySelector('[data-password-mismatch-error]');
+    const submitButton = adminUserForm.querySelector('[data-admin-user-submit]');
+    const submitLabel = adminUserForm.querySelector('[data-admin-user-submit-label]');
+
+    if (!(passwordInput instanceof HTMLInputElement)
+        || !(confirmationInput instanceof HTMLInputElement)
+        || !(submitButton instanceof HTMLButtonElement)
+        || !(submitLabel instanceof HTMLElement)) {
+        return;
+    }
+
+    let submitAttempted = false;
+
+    const updatePasswordMatch = (showError = submitAttempted) => {
+        const mismatch = (passwordInput.value !== '' || confirmationInput.value !== '')
+            && passwordInput.value !== confirmationInput.value;
+        const shouldShowError = showError && mismatch;
+        confirmationInput.setCustomValidity(shouldShowError ? 'Passwords do not match.' : '');
+        confirmationInput.setAttribute('aria-invalid', shouldShowError ? 'true' : 'false');
+        if (mismatchError instanceof HTMLElement) {
+            mismatchError.hidden = !shouldShowError;
+        }
+        return !mismatch;
+    };
+
+    passwordInput.addEventListener('input', () => updatePasswordMatch());
+    confirmationInput.addEventListener('input', () => updatePasswordMatch());
+    adminUserForm.addEventListener('submit', (event) => {
+        submitAttempted = true;
+        if (!updatePasswordMatch(true) || adminUserForm.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+
+        adminUserForm.dataset.submitting = 'true';
+        submitButton.disabled = true;
+        submitLabel.textContent = submitLabel.textContent === 'Create account' ? 'Creating account...' : 'Saving changes...';
     });
-
-    passwordInput.dataset.visibilityToggle = '';
-    passwordToggle.hidden = false;
-}
+});
 
 const notificationBell = document.getElementById('notification-bell');
 const notificationDropdown = document.getElementById('notification-dropdown');
@@ -698,6 +746,9 @@ if (typeof signoutDialog?.showModal === 'function' && cancelSignout && confirmSi
         form.addEventListener('submit', (event) => {
             event.preventDefault();
             signoutForm = form;
+            document.querySelectorAll('details[data-workspace-menu]').forEach((menu) => {
+                menu.open = false;
+            });
             signoutDialog.showModal();
         });
     });

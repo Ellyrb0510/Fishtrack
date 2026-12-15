@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Upload record')
-@section('page-heading', 'Video library')
+@section('page-heading', 'Administration')
 
 @section('content')
     <div class="flex flex-col gap-6">

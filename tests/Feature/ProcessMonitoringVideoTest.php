@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\PersistVideoProcessingResults;
 use App\Jobs\ProcessMonitoringVideo;
+use App\Models\Activity;
 use App\Models\FishSpecies;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
@@ -176,6 +177,11 @@ class ProcessMonitoringVideoTest extends TestCase
         $this->assertDatabaseHas('monitoring_sessions', [
             'id' => $monitoringSession->id,
             'status' => 'completed',
+        ]);
+        $this->assertDatabaseHas('activities', [
+            'event' => Activity::AnalysisCompleted,
+            'actor_id' => $user->id,
+            'subject_id' => $processingJob->id,
         ]);
         $this->assertDatabaseHas('fish_tracks', [
             'processing_job_id' => $processingJob->id,
@@ -375,6 +381,11 @@ class ProcessMonitoringVideoTest extends TestCase
         $this->assertDatabaseCount('fish_tracks', 0);
         $this->assertDatabaseCount('abundance_results', 0);
         $this->assertDatabaseHas('notifications', ['type' => VideoProcessingFailed::class]);
+        $this->assertDatabaseHas('activities', [
+            'event' => Activity::AnalysisFailed,
+            'actor_id' => $run->monitoringSession->user_id,
+            'subject_id' => $run->id,
+        ]);
         $disk->assertMissing([$annotatedPath, $detectionsPath]);
     }
 

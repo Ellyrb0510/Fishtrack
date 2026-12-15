@@ -6,6 +6,7 @@ use App\Actions\InterpretBiodiversity;
 use App\Actions\ModelConfidenceThreshold;
 use App\Http\Requests\StoreMonitoringSessionRequest;
 use App\Http\Requests\UpdateMonitoringSessionRequest;
+use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
@@ -154,7 +155,7 @@ class MonitoringSessionController extends Controller
                     ->orderBy('id')
                     ->get(['class_label', 'external_track_id'])
                     ->groupBy('class_label');
-                $scientificInterpretation = $interpretBiodiversity->handle($monitoringSession, $analysisJob);
+                $scientificInterpretation = $interpretBiodiversity->handle($analysisJob);
             }
         }
 
@@ -189,7 +190,13 @@ class MonitoringSessionController extends Controller
                 throw ValidationException::withMessages(['video_id' => 'Select an uploaded video from your video library.']);
             }
 
-            return $request->user()->monitoringSessions()->create($data);
+            $monitoringSession = $request->user()->monitoringSessions()->create($data);
+
+            Activity::record(Activity::MonitoringSessionCreated, $request->user(), $monitoringSession, [
+                'subject_label' => $monitoringSession->title,
+            ]);
+
+            return $monitoringSession;
         });
 
         return to_route('monitoring-sessions.show', $monitoringSession)

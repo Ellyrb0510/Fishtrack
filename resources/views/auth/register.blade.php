@@ -61,7 +61,7 @@
 
                         <div class="flex flex-col gap-2">
                             <label for="name" class="text-sm font-semibold text-slate-700">Full name</label>
-                            <input id="name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" required autofocus class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100" placeholder="Your name">
+                            <input id="name" name="name" type="text" value="{{ old('name') }}" autocomplete="name" required autofocus class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400" placeholder="Your name">
                             @error('name')
                                 <p class="text-sm font-medium text-rose-700">{{ $message }}</p>
                             @enderror
@@ -69,7 +69,7 @@
 
                         <div class="flex flex-col gap-2">
                             <label for="email" class="text-sm font-semibold text-slate-700">Email address</label>
-                            <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100" placeholder="name@example.com">
+                            <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400" placeholder="name@example.com">
                             @error('email')
                                 <p class="text-sm font-medium text-rose-700">{{ $message }}</p>
                             @enderror
@@ -77,7 +77,7 @@
 
                         <div class="flex flex-col gap-2">
                             <label for="password" class="text-sm font-semibold text-slate-700">Password</label>
-                            <input id="password" name="password" type="password" autocomplete="new-password" required class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100" placeholder="At least 12 characters">
+                            <input id="password" name="password" type="password" autocomplete="new-password" required class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400" placeholder="At least 12 characters">
                             @error('password')
                                 <p class="text-sm font-medium text-rose-700">{{ $message }}</p>
                             @enderror
@@ -85,7 +85,7 @@
 
                         <div class="flex flex-col gap-2">
                             <label for="password_confirmation" class="text-sm font-semibold text-slate-700">Confirm password</label>
-                            <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100" placeholder="Enter the same password again">
+                            <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required class="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm outline-none placeholder:text-slate-400" placeholder="Enter the same password again">
                         </div>
 
                         <button type="submit" class="mt-2 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-lagoon-800 px-5 text-sm font-semibold text-white shadow-lg shadow-teal-900/10 transition hover:bg-lagoon-700 focus:outline-none focus:ring-4 focus:ring-teal-100">

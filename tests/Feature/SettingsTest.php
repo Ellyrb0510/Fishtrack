@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Activity;
 use App\Models\FishSpecies;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
@@ -112,7 +113,9 @@ class SettingsTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             '*127.0.0.1:8100/model/status' => Http::response([
+                'availability' => 'available',
                 'load_status' => 'loaded',
+                'model_file' => 'best.pt',
                 'class_names' => [
                     ['class_id' => 0, 'name' => 'Unidentified Catch'],
                     ['class_id' => 1, 'name' => 'Spiny Chromis'],
@@ -123,43 +126,42 @@ class SettingsTest extends TestCase
         $this->actingAs($administrator)
             ->get(route('settings.index'))
             ->assertOk()
+            ->assertSee('>Detection engine</h1>', false)
+            ->assertSee('Manage the fish detection model and analysis configuration.')
+            ->assertSee('Model information')
+            ->assertSee('FishTrack fish detection model')
+            ->assertSee('Model filename')
+            ->assertSee('Detection configuration')
+            ->assertSee('Minimum model confidence required to accept a fish detection.')
+            ->assertSee('Changes apply only to newly queued analyses')
+            ->assertSee('1 class')
             ->assertSee('Spiny Chromis')
             ->assertDontSee('Unclassified Fish')
-            ->assertDontSee('Unidentified Catch');
+            ->assertDontSee('Unidentified Catch')
+            ->assertDontSee('Your monitoring preferences');
     }
 
-    public function test_settings_page_uses_the_seeded_catalog_when_roboflow_does_not_report_classes(): void
+    public function test_loaded_checkpoint_without_reported_classes_does_not_use_database_fallbacks(): void
     {
-        $user = User::factory()->create();
+        $administrator = User::factory()->create(['role' => User::AdministratorRole]);
         FishSpecies::factory()->create([
             'name' => 'Spiny Chromis',
             'model_class_name' => 'Spiny Chromis',
-            'description' => 'A model-supported reef fish.',
         ]);
-        FishSpecies::factory()->create([
-            'name' => 'Unclassified Fish',
-            'model_class_name' => 'Unclassified Fish',
-            'is_unclassified' => true,
-        ]);
-
-        Http::preventStrayRequests();
         Http::fake([
             '*127.0.0.1:8100/model/status' => Http::response([
                 'availability' => 'available',
                 'load_status' => 'loaded',
-                'model_file' => 'fishtrack-workflow',
-                'device' => 'roboflow-cloud',
+                'model_file' => 'best.pt',
                 'class_names' => [],
             ]),
         ]);
 
-        $this->actingAs($user)
-            ->get(route('settings.index'))
+        $this->actingAs($administrator)->get(route('settings.index'))
             ->assertOk()
-            ->assertSee('Spiny Chromis')
-            ->assertSee('A model-supported reef fish.')
-            ->assertSee('fishtrack-workflow')
-            ->assertDontSee('Unclassified Fish');
+            ->assertSee('0 classes')
+            ->assertSee('Supported classes are currently unavailable.')
+            ->assertDontSee('Spiny Chromis');
     }
 
     public function test_catalog_command_seeds_an_empty_catalog_without_overwriting_existing_species(): void
@@ -226,8 +228,15 @@ class SettingsTest extends TestCase
             ->assertSessionHas('status', 'The shared confidence threshold was saved.');
 
         $this->assertDatabaseHas('model_settings', ['id' => 1, 'confidence_threshold' => (float) $threshold]);
+        if ($threshold !== '0.250') {
+            $this->assertDatabaseHas('activities', [
+                'event' => Activity::ConfidenceThresholdUpdated,
+                'actor_id' => $admin->id,
+            ]);
+        }
         $this->get(route('settings.index'))->assertOk()
             ->assertSee('id="model-settings"', false)
+            ->assertSee('The shared confidence threshold was saved.')
             ->assertSee('name="confidence_threshold" type="number" value="'.$threshold.'"', false);
     }
 

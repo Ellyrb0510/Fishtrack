@@ -6,7 +6,6 @@
     @else
         @php
             $report = $scientificInterpretation;
-            $comparison = $report['comparison'];
             $metrics = [
                 'abundance' => ['Estimated fish abundance', number_format($report['classified'] + $report['unclassified'])],
                 'richness' => ['Species richness', number_format($report['richness'])],
@@ -45,10 +44,6 @@
             ];
         @endphp
 
-        @if ($comparison)
-            <p class="text-sm text-slate-700">Reference survey <a href="{{ route($sessionRoute, ['monitoringSession' => $comparison['survey'], 'tab' => 'analysis']) }}" class="font-semibold text-lagoon-800 underline underline-offset-4">{{ $comparison['survey']->title }}</a>{{ $comparison['survey']->survey_date?->format(' · M j, Y') }}.</p>
-        @endif
-
         <div class="grid items-start gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             @foreach ($metrics as $metric => [$title, $value])
                 <article aria-labelledby="survey-metric-{{ $metric }}" class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -68,12 +63,6 @@
                         </div>
                         <p class="text-xs leading-5 text-slate-700">{{ $report['explanations'][$metric] }}</p>
                     </div>
-                    @if ($comparison)
-                        <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t border-slate-100 px-4 py-2 text-xs leading-5 text-slate-600 sm:px-5">
-                            <p>Reference value {{ $comparison['changes'][$metric]['previous'] }}</p>
-                            <p class="font-semibold text-ocean-950">{{ $comparison['changes'][$metric]['change'] }}</p>
-                        </div>
-                    @endif
                     @include('layouts.partials.metric-value-guide', ['valueMeanings' => $valueGuides[$metric]])
                 </article>
             @endforeach
@@ -110,16 +99,9 @@
             @include('layouts.partials.metric-value-guide', ['valueMeanings' => $valueGuides['relative'], 'wide' => true])
         </article>
 
-        <div class="flex flex-col gap-1 text-xs leading-5 text-slate-600">
-            @if ($report['recalculated'])
-                <p>FishTrack calculated these indices from the saved track counts because the stored biodiversity summary was missing or inconsistent.</p>
-            @endif
-            @if ($comparison)
-                <p>Differences describe the two recorded samples at the precision shown. Reef-wide or statistically significant change requires further analysis.</p>
-            @else
-                <p>A comparison is available when there is an earlier completed survey at the same site with the same sampling protocol, effort, recorded model checkpoint, and confidence threshold.</p>
-            @endif
-        </div>
+        @if ($report['recalculated'])
+            <p class="text-xs leading-5 text-slate-600">FishTrack calculated these indices from the saved track counts because the stored biodiversity summary was missing or inconsistent.</p>
+        @endif
     @endif
 
     @include('layouts.partials.biodiversity-scientific-basis')

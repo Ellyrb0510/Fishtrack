@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
 @section('title', 'Video library')
-@section('page-heading', 'Video library')
+@section('page-heading', 'Administration')
 
 @section('content')
     <div class="flex flex-col gap-6">
         <header class="flex flex-col gap-2">
-            <h2 class="text-2xl font-semibold tracking-tight text-slate-950">Survey data inventory</h2>
-            <p class="text-sm leading-6 text-slate-600">Find uploaded footage and follow it to its surveys and analysis reports across all accounts.</p>
+            <h2 class="text-2xl font-semibold tracking-tight text-slate-950">Video library</h2>
+            <p class="text-sm leading-6 text-slate-600">Browse uploaded underwater footage across all accounts.</p>
         </header>
 
         <dl class="grid gap-3 sm:grid-cols-3" aria-label="All-account data summary">

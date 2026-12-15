@@ -10,7 +10,6 @@ use App\Models\ProcessingJob;
 use App\Models\User;
 use App\Models\Video;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -142,67 +141,6 @@ class InterpretBiodiversityTest extends TestCase
         $this->assertEqualsWithDelta(0.6931471805599453, $report['shannon'], 1e-12);
         $this->assertSame(1.0, $report['evenness']);
         $this->assertDatabaseHas('biodiversity_results', ['processing_job_id' => $job->id, 'shannon_index' => -4]);
-    }
-
-    public function test_comparison_uses_nearest_eligible_reference_and_describes_changes_in_saved_estimates(): void
-    {
-        $disk = Storage::fake('local');
-        $user = User::factory()->create();
-        $sampling = ['sampling_protocol' => 'bobon-transect-v1', 'sampling_effort_seconds' => 300];
-        $reference = $this->surveyRun($user, ['Peacock Grouper' => 4, 'Striped Eel Catfish' => 1],
-            $sampling + ['survey_date' => '2026-01-01', 'title' => 'Reference survey with matching metadata']);
-        $disk->put($reference->countingMethodPath(), $reference->counting_method_version);
-        $reference->update(['counting_method_version' => null]);
-        $differentSettings = $this->surveyRun($user, ['Peacock Grouper' => 1],
-            $sampling + ['survey_date' => '2026-02-01']);
-        ProcessingJob::factory()->for($differentSettings->monitoringSession)->completed()->create([
-            'confidence_threshold' => 0.35,
-            'model_sha256' => $reference->model_sha256,
-        ]);
-        $this->surveyRun($user, ['Peacock Grouper' => 10],
-            ['sampling_effort_seconds' => 600, 'survey_date' => '2026-03-01'] + $sampling);
-        $this->surveyRun($user, ['Peacock Grouper' => 1],
-            ['sampling_protocol' => 'different-protocol', 'survey_date' => '2026-04-01'] + $sampling);
-        $this->surveyRun($user, ['Peacock Grouper' => 1],
-            $sampling + ['study_site' => 'Other study site', 'survey_date' => '2026-05-01']);
-        $this->surveyRun($user, [], $sampling + ['survey_date' => '2026-06-01']);
-        $differentModel = $this->surveyRun($user, ['Peacock Grouper' => 15], $sampling + ['survey_date' => '2026-06-15']);
-        $differentModel->update(['model_sha256' => hash('sha256', 'new checkpoint')]);
-        $unknownModel = $this->surveyRun($user, ['Peacock Grouper' => 7], $sampling + ['survey_date' => '2026-06-20']);
-        $unknownModel->update(['model_sha256' => null]);
-        $differentCountingRules = $this->surveyRun($user, ['Peacock Grouper' => 12], $sampling + ['survey_date' => '2026-06-25']);
-        $differentCountingRules->update(['counting_method_version' => 'bytetrack-observations-v1']);
-        $job = $this->surveyRun($user, ['Peacock Grouper' => 1, 'Striped Eel Catfish' => 1],
-            $sampling + ['survey_date' => '2026-07-01']);
-        AbundanceResult::factory()->for($job)->create([
-            'class_label' => 'Unclassified Fish',
-            'fish_species_id' => null,
-            'is_unclassified' => true,
-            'estimated_unique_fish' => 2,
-        ]);
-
-        $response = $this->actingAs($user)->get($this->analysisUrl($job));
-
-        $response->assertOk()->assertSee('Reference survey with matching metadata')
-            ->assertSeeInOrder(['Lower by 1', 'Unchanged', 'Higher by 0.193', 'Higher by 0.278']);
-        $this->assertSame($reference->monitoring_session_id, $response->viewData('scientificInterpretation')['comparison']['survey']->id);
-
-        $job->update(['model_sha256' => null]);
-        $legacy = $this->get($this->analysisUrl($job))->assertOk()->viewData('scientificInterpretation');
-        $this->assertSame(2, $legacy['classified']);
-        $this->assertNull($legacy['comparison']);
-    }
-
-    public function test_analysis_does_not_compare_sessions_without_a_recorded_protocol_and_effort(): void
-    {
-        $user = User::factory()->create();
-        $this->surveyRun($user, ['Peacock Grouper' => 1], ['survey_date' => '2026-01-01']);
-        $job = $this->surveyRun($user, ['Peacock Grouper' => 2], ['survey_date' => '2026-02-01']);
-
-        $response = $this->actingAs($user)->get($this->analysisUrl($job));
-
-        $response->assertOk()->assertSee('A comparison is available when there is an earlier completed survey');
-        $this->assertNull($response->viewData('scientificInterpretation')['comparison']);
     }
 
     public function test_analysis_preserves_unclassified_counts_when_no_target_species_was_detected(): void

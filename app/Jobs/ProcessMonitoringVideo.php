@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Actions\PersistVideoProcessingResults;
+use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob as ProcessingJobModel;
 use App\Models\Video;
@@ -40,7 +41,7 @@ class ProcessMonitoringVideo implements ShouldQueue
         $disk = Storage::disk('local');
         $processingJob = DB::transaction(function () use ($disk): ?ProcessingJobModel {
             $job = ProcessingJobModel::query()
-                ->with('monitoringSession.video')
+                ->with(['monitoringSession.video', 'monitoringSession.user:id,name'])
                 ->lockForUpdate()
                 ->findOrFail($this->processingJobId);
 
@@ -166,6 +167,10 @@ class ProcessMonitoringVideo implements ShouldQueue
             $video->update(['processing_status' => 'processed']);
             $monitoringSession->update(['status' => 'completed']);
 
+            Activity::record(Activity::AnalysisCompleted, $monitoringSession->user, $job, [
+                'subject_label' => $monitoringSession->title,
+            ]);
+
             return $job;
         }, attempts: 3);
         $disk->delete($detectionsPath);
@@ -202,7 +207,7 @@ class ProcessMonitoringVideo implements ShouldQueue
         $disk = Storage::disk('local');
         $processingJob = DB::transaction(function () use ($disk, $errorMessage, $staleBefore): ?ProcessingJobModel {
             $job = ProcessingJobModel::query()
-                ->with('monitoringSession.video')
+                ->with(['monitoringSession.video', 'monitoringSession.user:id,name'])
                 ->lockForUpdate()
                 ->find($this->processingJobId);
 
@@ -244,6 +249,12 @@ class ProcessMonitoringVideo implements ShouldQueue
                 ]);
             }
             $monitoringSession?->update(['status' => 'failed']);
+
+            if ($monitoringSession instanceof MonitoringSession) {
+                Activity::record(Activity::AnalysisFailed, $monitoringSession->user, $job, [
+                    'subject_label' => $monitoringSession->title,
+                ]);
+            }
 
             return $job;
         }, attempts: 3);

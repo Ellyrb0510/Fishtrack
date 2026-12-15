@@ -25,9 +25,6 @@ class SaveAdminUserRequest extends FormRequest
             $this->merge(['email' => Str::lower($this->input('email'))]);
         }
 
-        if (! $this->route('user') instanceof User) {
-            $this->merge(['is_active' => false]);
-        }
     }
 
     /**
@@ -49,7 +46,7 @@ class SaveAdminUserRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:255', $email],
             'password' => [$account instanceof User ? 'nullable' : 'required', 'string', 'confirmed', Password::defaults()],
             'role' => ['required', Rule::in([User::AdministratorRole, User::ResearcherRole])],
-            'is_active' => [$account instanceof User ? 'required' : 'sometimes', 'boolean'],
+            'is_active' => ['required', 'boolean'],
         ];
     }
 }

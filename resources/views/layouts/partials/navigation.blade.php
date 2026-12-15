@@ -83,7 +83,7 @@
             <span>Monitoring records</span>
         </a>
 
-        <a href="{{ route('settings.index') }}#model-settings" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">
+        <a href="{{ route('settings.index') }}#model-settings" @if (request()->routeIs('settings.index')) aria-current="page" @endif class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors {{ request()->routeIs('settings.index') ? 'bg-lagoon-50 text-lagoon-800 ring-1 ring-lagoon-100' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
             <svg viewBox="0 0 24 24" class="h-5 w-5 shrink-0" fill="none" aria-hidden="true">
                 <path d="M4 7h5m4 0h7M4 17h9m4 0h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
                 <circle cx="11" cy="7" r="2" stroke="currentColor" stroke-width="1.7" />

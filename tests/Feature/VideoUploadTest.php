@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\User;
@@ -34,6 +35,11 @@ class VideoUploadTest extends TestCase
 
         $this->assertSame($user->id, $video->user_id);
         $this->assertSame('reef-survey.mp4', $video->original_filename);
+        $this->assertDatabaseHas('activities', [
+            'event' => Activity::VideoUploaded,
+            'actor_id' => $user->id,
+            'subject_id' => $video->id,
+        ]);
         Storage::disk('local')->assertExists($video->storage_path);
     }
 

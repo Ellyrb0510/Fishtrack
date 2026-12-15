@@ -2,11 +2,8 @@
 
 namespace App\Actions;
 
-use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Storage;
 
 class InterpretBiodiversity
 {
@@ -17,11 +14,10 @@ class InterpretBiodiversity
      *     classified: int, richness: int, shannon: float|null, shannon_max: float|null, evenness: float|null, unclassified: int,
      *     species: list<array{name: string, count: int, share: float}>,
      *     explanations: array{abundance: string, richness: string, shannon: string, evenness: string},
-     *     composition: string, recalculated: bool,
-     *     comparison: array{survey: MonitoringSession, changes: array<string, array{previous: string, change: string}>}|null
+     *     composition: string, recalculated: bool
      * }|null
      */
-    public function handle(MonitoringSession $survey, ProcessingJob $run): ?array
+    public function handle(ProcessingJob $run): ?array
     {
         $results = $this->validatedResults($run);
 
@@ -60,7 +56,6 @@ class InterpretBiodiversity
                 $equalAbundances => 'The observed species have equal relative abundance.',
                 default => $this->describeComposition($species),
             },
-            'comparison' => $this->compareWithPreviousSurvey($survey, $run, $results),
         ];
     }
 
@@ -159,94 +154,5 @@ class InterpretBiodiversity
         return count($leaders) === 1
             ? "{$names} contributed the largest share ({$share}%) of the estimated classified fish."
             : "{$names} shared the largest contribution, each accounting for {$share}% of the estimated classified fish.";
-    }
-
-    /**
-     * @param  array{classified: int, richness: int, shannon: float|null, evenness: float|null, unclassified: int}  $current
-     * @return array{survey: MonitoringSession, changes: array<string, array{previous: string, change: string}>}|null
-     */
-    private function compareWithPreviousSurvey(MonitoringSession $survey, ProcessingJob $run, array $current): ?array
-    {
-        if (blank($survey->sampling_protocol) || $survey->sampling_effort_seconds < 1
-            || $survey->survey_date === null || $run->confidence_threshold === null || $run->model_sha256 === null) {
-            return null;
-        }
-
-        $countingMethod = $this->countingMethod($run);
-        if ($countingMethod === null) {
-            return null;
-        }
-
-        $date = $survey->survey_date->toDateString();
-        $candidates = MonitoringSession::query()
-            ->where('user_id', $survey->user_id)
-            ->where('study_site', $survey->study_site)
-            ->where('sampling_protocol', $survey->sampling_protocol)
-            ->where('sampling_effort_seconds', $survey->sampling_effort_seconds)
-            ->where('video_id', '!=', $survey->video_id)
-            ->where(static fn (Builder $query): Builder => $query->where('survey_date', '<', $date)
-                ->orWhere(static fn (Builder $sameDate): Builder => $sameDate->where('survey_date', $date)->where('id', '<', $survey->getKey())))
-            ->whereHas('latestCompletedProcessingJob', static fn (Builder $query): Builder => $query
-                ->where('confidence_threshold', $run->confidence_threshold)
-                ->where('model_sha256', $run->model_sha256))
-            ->with('latestCompletedProcessingJob', static fn ($relation) => $relation->with(self::RESULT_RELATIONS))
-            ->orderByDesc('survey_date')
-            ->orderByDesc('id');
-
-        foreach ($candidates->lazy() as $reference) {
-            $previousRun = $reference->latestCompletedProcessingJob;
-            if ($previousRun?->confidence_threshold !== $run->confidence_threshold
-                || $previousRun->model_sha256 !== $run->model_sha256
-                || $this->countingMethod($previousRun) !== $countingMethod) {
-                continue;
-            }
-
-            $previous = $this->validatedResults($previousRun);
-            if ($previous !== null) {
-                return [
-                    'survey' => $reference,
-                    'changes' => [
-                        'abundance' => $this->describeChange($previous['classified'] + $previous['unclassified'], $current['classified'] + $current['unclassified'], 0),
-                        'richness' => $this->describeChange($previous['richness'], $current['richness'], 0),
-                        'shannon' => $this->describeChange($previous['shannon'], $current['shannon'], 3),
-                        'evenness' => $this->describeChange($previous['evenness'], $current['evenness'], 3),
-                    ],
-                ];
-            }
-        }
-
-        return null;
-    }
-
-    private function countingMethod(ProcessingJob $run): ?string
-    {
-        $version = $run->getRawOriginal('counting_method_version')
-            ?? Storage::disk('local')->get($run->countingMethodPath());
-
-        return is_string($version) && preg_match('/\A[a-z0-9-]{1,64}\z/', $version) === 1 ? $version : null;
-    }
-
-    /**
-     * @return array{previous: string, change: string}
-     */
-    private function describeChange(int|float|null $previous, int|float|null $current, int $precision): array
-    {
-        $change = 'Not applicable';
-        if ($previous !== null && $current !== null) {
-            $delta = $precision === 0
-                ? $current - $previous
-                : round(round($current, $precision) - round($previous, $precision), $precision);
-
-            $change = match (true) {
-                $delta > 0 => 'Higher by '.number_format($delta, $precision),
-                $delta < 0 => 'Lower by '.number_format(abs($delta), $precision),
-                default => 'Unchanged',
-            };
-        }
-
-        return [
-            'previous' => $previous === null ? 'Not applicable' : number_format($previous, $precision),
-            'change' => $change,
-        ];
     }
 }

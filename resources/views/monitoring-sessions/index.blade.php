@@ -42,7 +42,7 @@
 
                         <div class="flex flex-col gap-1.5">
                             <label for="video_id" class="text-xs font-semibold text-slate-700">Survey video</label>
-                            <select id="video_id" name="video_id" required class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                            <select id="video_id" name="video_id" required class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none">
                                 <option value="">Choose an uploaded video</option>
                                 @foreach ($videos as $video)
                                     <option value="{{ $video->id }}" @selected(old('video_id', $selectedVideoId) == $video->id)>{{ $video->original_filename }}</option>
@@ -55,7 +55,7 @@
 
                         <div class="flex flex-col gap-1.5">
                             <label for="title" class="text-xs font-semibold text-slate-700">Session name</label>
-                            <input id="title" name="title" type="text" value="{{ old('title') }}" required maxlength="150" placeholder="Example: Bobon reef survey, north transect" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                            <input id="title" name="title" type="text" value="{{ old('title') }}" required maxlength="150" placeholder="Example: Bobon reef survey, north transect" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400">
                             @error('title')
                                 <p class="text-xs text-rose-700">{{ $message }}</p>
                             @enderror
@@ -64,14 +64,14 @@
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="flex flex-col gap-1.5">
                                 <label for="study_site" class="text-xs font-semibold text-slate-700">Survey site</label>
-                                <input id="study_site" name="study_site" type="text" value="{{ old('study_site', $defaultStudySite ?: 'Pujada Bay, Barangay Bobon') }}" required maxlength="150" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                                <input id="study_site" name="study_site" type="text" value="{{ old('study_site', $defaultStudySite ?: 'Pujada Bay, Barangay Bobon') }}" required maxlength="150" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none">
                                 @error('study_site')
                                     <p class="text-xs text-rose-700">{{ $message }}</p>
                                 @enderror
                             </div>
                             <div class="flex flex-col gap-1.5">
                                 <label for="survey_date" class="text-xs font-semibold text-slate-700">Survey date</label>
-                                <input id="survey_date" name="survey_date" type="date" value="{{ old('survey_date', now(config('app.survey_timezone'))->toDateString()) }}" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                                <input id="survey_date" name="survey_date" type="date" value="{{ old('survey_date', now(config('app.survey_timezone'))->toDateString()) }}" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none">
                                 @error('survey_date')
                                     <p class="text-xs text-rose-700">{{ $message }}</p>
                                 @enderror
@@ -80,7 +80,7 @@
 
                         <div class="flex flex-col gap-1.5">
                             <label for="notes" class="text-xs font-semibold text-slate-700">Notes <span class="font-normal text-slate-400">(optional)</span></label>
-                            <textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="Add transect, depth, or survey notes" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">{{ old('notes') }}</textarea>
+                            <textarea id="notes" name="notes" rows="3" maxlength="2000" placeholder="Add transect, depth, or survey notes" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400">{{ old('notes') }}</textarea>
                             @error('notes')
                                 <p class="text-xs text-rose-700">{{ $message }}</p>
                             @enderror
@@ -108,7 +108,7 @@
                                 <circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7" />
                                 <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
                             </svg>
-                            <input id="monitoring-session-search" type="search" name="q" value="{{ $search }}" maxlength="150" placeholder="Search sessions" class="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-lagoon-600 focus:ring-2 focus:ring-lagoon-100">
+                            <input id="monitoring-session-search" type="search" name="q" value="{{ $search }}" maxlength="150" placeholder="Search sessions" class="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-500">
                         </label>
                         <button type="submit" aria-label="Search sessions" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700">
                             <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
@@ -133,7 +133,7 @@
                                     <input type="hidden" name="q" value="{{ $search }}">
                                 @endif
                                 <label for="monitoring-session-status" class="flex flex-col gap-1 text-sm font-semibold text-slate-700">Filter by status
-                                    <select id="monitoring-session-status" name="status" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal outline-none transition focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                                    <select id="monitoring-session-status" name="status" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal outline-none">
                                         <option value="">All statuses</option>
                                         @foreach ($statuses as $value)
                                             <option value="{{ $value }}" @selected($status === $value)>{{ Str::headline($value) }}</option>
@@ -191,17 +191,17 @@
                                 @endif
 
                                 @can('update', $monitoringSession)
-                                    <details class="border-t border-slate-100 pt-3" @if (old('sampling_form') === 'edit-'.$monitoringSession->id) open @endif>
+                                    <details class="border-t border-slate-100 pt-3">
                                         <summary class="w-fit cursor-pointer text-xs font-semibold text-lagoon-700 hover:text-lagoon-800">Edit session details</summary>
                                         <form id="edit-monitoring-session-{{ $monitoringSession->id }}" action="{{ route('monitoring-sessions.update', $monitoringSession) }}" method="POST" class="mt-4 flex flex-col gap-3">
                                             @csrf
                                             @method('PATCH')
                                             <div class="grid gap-3 sm:grid-cols-2">
-                                                <input name="title" type="text" value="{{ $monitoringSession->title }}" required maxlength="150" aria-label="Session name" class="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
-                                                <input name="study_site" type="text" value="{{ $monitoringSession->study_site }}" required maxlength="150" aria-label="Survey site" class="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
-                                                <input name="survey_date" type="date" value="{{ $monitoringSession->survey_date?->format('Y-m-d') }}" aria-label="Survey date" class="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">
+                                                <input name="title" type="text" value="{{ $monitoringSession->title }}" required maxlength="150" aria-label="Session name" class="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none">
+                                                <input name="study_site" type="text" value="{{ $monitoringSession->study_site }}" required maxlength="150" aria-label="Survey site" class="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none">
+                                                <input name="survey_date" type="date" value="{{ $monitoringSession->survey_date?->format('Y-m-d') }}" aria-label="Survey date" class="min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none">
                                             </div>
-                                            <textarea name="notes" rows="2" maxlength="2000" aria-label="Session notes" placeholder="Optional survey notes" class="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-lagoon-700 focus:ring-2 focus:ring-lagoon-100">{{ $monitoringSession->notes }}</textarea>
+                                            <textarea name="notes" rows="2" maxlength="2000" aria-label="Session notes" placeholder="Optional survey notes" class="rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none">{{ $monitoringSession->notes }}</textarea>
                                         </form>
                                         <div class="mt-3 flex flex-wrap items-center gap-2">
                                             <button type="submit" form="edit-monitoring-session-{{ $monitoringSession->id }}" class="inline-flex w-fit min-h-9 items-center justify-center rounded-lg bg-lagoon-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-ocean-950">Save changes</button>

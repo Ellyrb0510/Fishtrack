@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MonitoringSession;
+use App\Models\ProcessingJob;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,6 +21,9 @@ class AdminMonitoringController extends Controller
         $status = $request->query('status');
         $statuses = ['draft', 'queued', 'processing', 'completed', 'failed', 'cancelled'];
         $reportsOnly = $request->boolean('reports');
+        $totalMonitoringSessions = MonitoringSession::query()->count();
+        $completedSessionCount = MonitoringSession::query()->where('status', 'completed')->count();
+        $failedAnalysisCount = ProcessingJob::query()->where('status', 'failed')->count();
 
         $query = MonitoringSession::query()
             ->with(['user:id,name', 'video:id,original_filename', 'latestCompletedProcessingJob:id,monitoring_session_id,completed_at'])
@@ -34,10 +38,13 @@ class AdminMonitoringController extends Controller
             ->when(in_array($status, $statuses, true), static fn (Builder $query): Builder => $query->where('status', $status))
             ->when($reportsOnly, static fn (Builder $query): Builder => $query->whereHas('latestCompletedProcessingJob'))
             ->latest('id');
-        $sessions = ($search === '' ? $query->paginate(15) : $query->simplePaginate(15))->withQueryString();
+        $sessions = $query->paginate(15)->withQueryString();
 
         return view('admin.monitoring', [
             'sessions' => $sessions,
+            'totalMonitoringSessions' => $totalMonitoringSessions,
+            'completedSessionCount' => $completedSessionCount,
+            'failedAnalysisCount' => $failedAnalysisCount,
             'search' => $search,
             'status' => $status,
             'statuses' => $statuses,

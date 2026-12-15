@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreVideoRequest;
+use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
@@ -71,13 +72,21 @@ class VideoController extends Controller
         }
 
         try {
-            $video = $user->videos()->create([
-                'original_filename' => mb_substr($file->getClientOriginalName(), 0, 255),
-                'storage_path' => $storagePath,
-                'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
-                'file_size' => $file->getSize(),
-                'processing_status' => 'uploaded',
-            ]);
+            $video = DB::transaction(function () use ($file, $storagePath, $user): Video {
+                $video = $user->videos()->create([
+                    'original_filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'storage_path' => $storagePath,
+                    'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
+                    'file_size' => $file->getSize(),
+                    'processing_status' => 'uploaded',
+                ]);
+
+                Activity::record(Activity::VideoUploaded, $user, $video, [
+                    'subject_label' => $video->original_filename,
+                ]);
+
+                return $video;
+            });
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($storagePath);
 

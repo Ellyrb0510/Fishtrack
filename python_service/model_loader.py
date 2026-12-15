@@ -1,5 +1,5 @@
 from copy import deepcopy
-from hashlib import file_digest, sha256
+from hashlib import file_digest
 import logging
 import os
 from pathlib import Path
@@ -43,29 +43,7 @@ class ModelLoader:
             )
         )
 
-    @property
-    def roboflow_enabled(self) -> bool:
-        return all(
-            os.getenv(name, "").strip() != ""
-            for name in ("ROBOFLOW_API_KEY", "ROBOFLOW_WORKSPACE", "ROBOFLOW_WORKFLOW")
-        )
-
     def load(self) -> None:
-        if self.roboflow_enabled:
-            workflow_identity = "/".join(
-                (
-                    os.environ["ROBOFLOW_WORKSPACE"].strip(),
-                    os.environ["ROBOFLOW_WORKFLOW"].strip(),
-                )
-            )
-            self.model = object()
-            self.model_sha256 = sha256(workflow_identity.encode("utf-8")).hexdigest()
-            self.device = "roboflow-cloud"
-            self.class_names = []
-            self.error = self.configuration_error
-
-            return
-
         self.model = None
         self.model_sha256 = None
         self.device = "cpu"
@@ -114,19 +92,6 @@ class ModelLoader:
         return deepcopy(self.model)
 
     def status(self) -> dict[str, object]:
-        if self.roboflow_enabled:
-            return {
-                "availability": "available",
-                "load_status": "loaded" if self.error is None else "error",
-                "model_file": os.environ["ROBOFLOW_WORKFLOW"].strip(),
-                "model_sha256": self.model_sha256,
-                "device": self.device,
-                "confidence_threshold": self.confidence_threshold,
-                "class_count": len(self.class_names),
-                "class_names": self.class_names,
-                "error": self.error,
-            }
-
         is_available = self.model_path.is_file()
 
         if self.error is not None:

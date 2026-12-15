@@ -17,8 +17,8 @@
             <a class="w-fit font-medium text-lagoon-800 underline underline-offset-4" href="https://doi.org/10.1016/0022-5193(66)90013-0">Pielou (1966), <cite>The measurement of diversity in different types of biological collections</cite></a>
         </div>
         <div class="flex flex-col gap-1">
-            <h5 class="font-semibold text-ocean-950">Tracking and comparison</h5>
-            <p>N = Σ nᵢ uses distinct tracked fish estimates for classified species. Fish without a target-species classification are counted separately. Comparable methods and effort support descriptive comparisons, while different sample completeness can still affect the indices.</p>
+            <h5 class="font-semibold text-ocean-950">Tracking and interpretation</h5>
+            <p>N = Σ nᵢ uses distinct tracked fish estimates for classified species. Fish without a target-species classification are counted separately. Video coverage and sample completeness can affect the indices.</p>
             <a class="w-fit font-medium text-lagoon-800 underline underline-offset-4" href="https://doi.org/10.1111/oik.07202">Roswell, Dushoff, and Winfree (2021), <cite>A conceptual guide to measuring species diversity</cite></a>
         </div>
     </div>

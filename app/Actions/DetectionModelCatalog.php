@@ -46,6 +46,10 @@ class DetectionModelCatalog
      */
     public function classes(array $status): Collection
     {
+        if (($status['load_status'] ?? null) !== 'loaded') {
+            return collect();
+        }
+
         $classNames = is_array($status['class_names'] ?? null)
             ? collect($status['class_names'])
                 ->filter(static fn (mixed $className): bool => is_array($className)
@@ -55,29 +59,14 @@ class DetectionModelCatalog
                 ->values()
             : collect();
 
+        if ($classNames->isEmpty()) {
+            return collect();
+        }
+
         $speciesByModelLabel = FishSpecies::query()
             ->where('is_active', true)
             ->get(['name', 'model_class_name', 'scientific_name', 'description', 'is_unclassified'])
             ->keyBy(static fn (FishSpecies $species): string => mb_strtolower(trim($species->model_class_name ?: $species->name)));
-
-        if ($classNames->isEmpty()) {
-            if (($status['load_status'] ?? null) !== 'loaded') {
-                return collect();
-            }
-
-            return $speciesByModelLabel
-                ->reject(static fn (FishSpecies $species): bool => $species->is_unclassified)
-                ->values()
-                ->map(static function (FishSpecies $species, int $index): array {
-                    $name = trim($species->model_class_name ?: $species->name);
-
-                    return [
-                        'class_id' => $index,
-                        'name' => $name,
-                        'species' => $species,
-                    ];
-                });
-        }
 
         return $classNames->map(static function (array $className) use ($speciesByModelLabel): array {
             $classLabel = trim($className['name']);

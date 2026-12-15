@@ -195,7 +195,9 @@ class ProcessingJobController extends Controller
             $lockedVideo->update(['processing_status' => 'queued']);
             $lockedSession->update(['status' => 'queued']);
 
-            ProcessMonitoringVideo::dispatch($processingJob->getKey())->onQueue('video-processing');
+            ProcessMonitoringVideo::dispatch($processingJob->getKey())
+                ->onQueue('video-processing')
+                ->afterCommit();
 
             return $this->analysisRedirect($lockedSession, $processingJob);
         }, attempts: 3);

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['user_id', 'video_id', 'title', 'study_site', 'survey_date', 'notes', 'status', 'sampling_protocol', 'sampling_effort_seconds'])]
+#[Fillable(['user_id', 'video_id', 'title', 'study_site', 'survey_date', 'notes', 'status'])]
 class MonitoringSession extends Model
 {
     /** @use HasFactory<MonitoringSessionFactory> */
@@ -57,7 +57,6 @@ class MonitoringSession extends Model
     {
         return [
             'survey_date' => 'date',
-            'sampling_effort_seconds' => 'integer',
         ];
     }
 }

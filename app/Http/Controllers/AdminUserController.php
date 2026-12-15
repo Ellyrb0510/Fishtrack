@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SaveAdminUserRequest;
+use App\Models\Activity;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -64,11 +65,14 @@ class AdminUserController extends Controller
                 abort_unless($administrator->isAdministrator(), 403);
 
                 $attributes = $request->validated();
-                $attributes['is_active'] = false;
                 $attributes['password'] = Hash::make($attributes['password']);
 
                 $account = new User;
                 $account->forceFill($attributes)->save();
+
+                Activity::record(Activity::ResearcherCreated, $administrator, $account, [
+                    'subject_label' => $account->name,
+                ]);
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => 'An account already uses this email address.']);
@@ -107,6 +111,7 @@ class AdminUserController extends Controller
                     throw ValidationException::withMessages(['role' => 'You must keep your own administrator account active.']);
                 }
 
+                $wasActive = $account->is_active;
                 $passwordChanged = isset($attributes['password']);
                 $revokeSessions = $passwordChanged || ! $attributes['is_active'] || $account->role !== $attributes['role'];
                 $account->forceFill($attributes);
@@ -121,6 +126,13 @@ class AdminUserController extends Controller
                 }
 
                 $account->save();
+
+                if ($wasActive !== (bool) $account->is_active) {
+                    Activity::record(Activity::ResearcherStatusChanged, $accounts->get($administratorId), $account, [
+                        'is_active' => (bool) $account->is_active,
+                        'subject_label' => $account->name,
+                    ]);
+                }
 
                 if ($revokeSessions && config('session.driver') === 'database') {
                     DB::connection(config('session.connection'))->table(config('session.table'))

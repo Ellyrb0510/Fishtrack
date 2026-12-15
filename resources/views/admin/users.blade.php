@@ -5,16 +5,16 @@
 
 @section('content')
     <div class="flex flex-col gap-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <h2 class="text-3xl font-semibold tracking-tight text-slate-950">Manage users</h2>
-                <p class="mt-2 text-sm text-slate-600">Create accounts, assign roles, and manage access to FishTrack.</p>
+        <header class="flex flex-wrap items-end justify-between gap-4">
+            <div class="flex flex-col gap-2">
+                <h2 class="text-2xl font-semibold tracking-tight text-slate-950">Manage users</h2>
+                <p class="text-sm leading-6 text-slate-600">Create accounts, assign roles, and manage access to FishTrack.</p>
             </div>
             <div class="flex flex-wrap gap-3">
                 <a href="{{ route('admin.monitoring.index') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Monitoring records</a>
                 <a href="{{ route('admin.users.create') }}" class="rounded-xl bg-lagoon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ocean-950">Add user</a>
             </div>
-        </div>
+        </header>
 
         @if (session('status'))
             <p role="status" class="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{{ session('status') }}</p>

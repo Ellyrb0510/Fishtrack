@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $monitoringSession->title)
-@section('page-heading', 'Monitoring session')
+@section('page-heading', $adminView ? 'Administration' : 'Monitoring session')
 
 @section('content')
     @php
@@ -113,10 +113,6 @@
                         </details>
                     @endif
 
-                    @if ($monitoringSession->sampling_protocol)
-                        <p class="text-sm text-slate-700"><span class="font-semibold text-ocean-950">Sampling protocol</span> {{ $monitoringSession->sampling_protocol }} · {{ number_format($monitoringSession->sampling_effort_seconds) }} seconds surveyed</p>
-                    @endif
-
                     @if ($monitoringSession->notes)
                         <div class="border-t border-slate-100 pt-4">
                             <h3 class="text-xs font-semibold text-slate-700">Field notes</h3>
@@ -144,7 +140,6 @@
                                         <label class="grid gap-1 text-sm font-medium text-slate-700">Field notes
                                             <textarea name="notes" rows="3" maxlength="2000" class="rounded-xl border border-slate-300 p-3">{{ old('notes', $monitoringSession->notes) }}</textarea>
                                         </label>
-                                        @include('monitoring-sessions.sampling-fields', ['samplingForm' => 'edit-'.$monitoringSession->id, 'samplingSurvey' => $monitoringSession])
                                         <button class="w-fit rounded-xl bg-lagoon-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ocean-950">Save survey details</button>
                                     </form>
                                 </details>

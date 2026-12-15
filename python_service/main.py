@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 
 from browser_preview import BrowserPreview
 from model_loader import ModelLoader
-from roboflow_processor import RoboflowVideoProcessor
 from video_processor import IncompleteVideoError, InvalidProcessingPath, VideoProcessingCancelled, VideoProcessingError, VideoProcessor
 
 
@@ -21,11 +20,7 @@ PRIVATE_STORAGE_DIRECTORY = Path(
 
 
 model_loader = ModelLoader()
-video_processor = (
-    RoboflowVideoProcessor(model_loader, PRIVATE_STORAGE_DIRECTORY)
-    if model_loader.roboflow_enabled
-    else VideoProcessor(model_loader, PRIVATE_STORAGE_DIRECTORY)
-)
+video_processor = VideoProcessor(model_loader, PRIVATE_STORAGE_DIRECTORY)
 browser_preview = BrowserPreview(PRIVATE_STORAGE_DIRECTORY)
 
 

@@ -101,7 +101,7 @@
                                 <circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7" />
                                 <path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
                             </svg>
-                            <input id="video-search" type="search" name="search" value="{{ $search }}" maxlength="150" placeholder="Search videos" class="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-lagoon-600 focus:ring-2 focus:ring-lagoon-100">
+                            <input id="video-search" type="search" name="search" value="{{ $search }}" maxlength="150" placeholder="Search videos" class="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-500">
                         </div>
                         <button type="submit" aria-label="Search videos" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700">
                             <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">

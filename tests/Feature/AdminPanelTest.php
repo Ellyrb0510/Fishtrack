@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\User;
 use App\Models\Video;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -83,14 +85,106 @@ class AdminPanelTest extends TestCase
         ProcessingJob::factory()->for($secondSurvey)->completed()->create();
         ProcessingJob::factory()->for($mockSurvey)->completed()->create(['processing_mode' => 'mock']);
         ProcessingJob::factory()->for($archivedSurvey)->completed()->create();
+        ProcessingJob::factory()->for($mockSurvey)->create(['status' => 'queued']);
+        ProcessingJob::factory()->for($secondSurvey)->create(['status' => 'processing', 'progress' => 50]);
+        ProcessingJob::factory()->for($firstSurvey)->create(['status' => 'failed']);
         $archivedSurvey->delete();
+        Http::fake(['*127.0.0.1:8100/model/status' => Http::response([
+            'availability' => 'available',
+            'load_status' => 'loaded',
+            'model_file' => 'best.pt',
+        ])]);
 
         $this->actingAs($administrator)->get(route('admin.dashboard'))
             ->assertOk()
             ->assertViewIs('admin.dashboard')
             ->assertViewHasAll(['totalUsers' => 3, 'monitoringSessionCount' => 3, 'completedAnalysisCount' => 2, 'originalBytes' => 1572864])
+            ->assertViewHas('systemStatus', fn (array $status): bool => $status === [
+                'detectionEngine' => 'Available',
+                'activeModel' => 'best.pt',
+                'pendingAnalyses' => 1,
+                'processingAnalyses' => 1,
+                'failedAnalyses' => 1,
+                'originalBytes' => 1572864,
+            ])
             ->assertSee('Completed analyses')
-            ->assertSeeInOrder(['Total data size', '1.5 MB', 'Original video uploads']);
+            ->assertSeeInOrder(['Total data size', '1.5 MB', 'Original video uploads'])
+            ->assertSee('No recent activity')
+            ->assertSee('System activities will appear here when available.')
+            ->assertSee('Available')
+            ->assertSee('best.pt');
+    }
+
+    public function test_admin_overview_shows_only_the_five_latest_database_backed_activities(): void
+    {
+        $administrator = User::factory()->create(['role' => User::AdministratorRole]);
+        $this->freezeTime();
+
+        foreach (range(1, 6) as $number) {
+            $activity = Activity::record(Activity::VideoUploaded, $administrator, metadata: [
+                'subject_label' => 'Activity '.$number,
+            ]);
+            $activity->update(['created_at' => now()->subMinutes(6 - $number)]);
+        }
+
+        Http::fake(['*127.0.0.1:8100/model/status' => Http::response([])]);
+
+        $this->actingAs($administrator)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertViewHas('recentActivities', function ($activities): bool {
+                return $activities->count() === 5
+                    && $activities->first()->contextLabel() === 'Activity 6'
+                    && $activities->last()->contextLabel() === 'Activity 2';
+            })
+            ->assertSee('Activity 6')
+            ->assertDontSee('Activity 1')
+            ->assertSee('Unavailable');
+    }
+
+    public function test_monitoring_records_page_shows_database_backed_summary_counts(): void
+    {
+        $administrator = User::factory()->create(['role' => User::AdministratorRole]);
+        $owner = User::factory()->create();
+        $video = Video::factory()->for($owner)->create();
+        MonitoringSession::factory()->for($owner)->for($video)->create(['status' => 'completed']);
+        $failedSession = MonitoringSession::factory()->for($owner)->for($video)->create(['status' => 'failed']);
+        MonitoringSession::factory()->for($owner)->for($video)->create(['status' => 'draft']);
+        ProcessingJob::factory()->for($failedSession)->create(['status' => 'failed']);
+
+        $this->actingAs($administrator)->get(route('admin.monitoring.index'))
+            ->assertOk()
+            ->assertViewHasAll([
+                'totalMonitoringSessions' => 3,
+                'completedSessionCount' => 1,
+                'failedAnalysisCount' => 1,
+            ])
+            ->assertSee('Total monitoring sessions')
+            ->assertSee('Completed sessions')
+            ->assertSee('Failed analyses')
+            ->assertSee('Survey records')
+            ->assertSee('3 matching records')
+            ->assertDontSee('class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Manage users</a>', false);
+    }
+
+    public function test_monitoring_records_page_has_distinct_empty_states(): void
+    {
+        $administrator = User::factory()->create(['role' => User::AdministratorRole]);
+
+        $this->actingAs($administrator)->get(route('admin.monitoring.index'))
+            ->assertOk()
+            ->assertSee('No monitoring records yet')
+            ->assertSee('Monitoring sessions created by researchers will appear here.')
+            ->assertDontSee('No matching monitoring records');
+
+        $owner = User::factory()->create();
+        $video = Video::factory()->for($owner)->create();
+        MonitoringSession::factory()->for($owner)->for($video)->create(['title' => 'North reef survey']);
+
+        $this->get(route('admin.monitoring.index', ['q' => 'missing']))
+            ->assertOk()
+            ->assertSee('No matching monitoring records')
+            ->assertSee('Try adjusting your search or filters.')
+            ->assertDontSee('No monitoring records yet');
     }
 
     public function test_administrator_can_create_find_and_update_an_account(): void
@@ -100,8 +194,13 @@ class AdminPanelTest extends TestCase
             ->assertOk()
             ->assertSee('Researcher')
             ->assertDontSee('Monitoring User')
-            ->assertDontSee('Account status')
-            ->assertSee('New accounts start inactive.');
+            ->assertSee('Account status')
+            ->assertSee('Create a new account and assign access to FishTrack.')
+            ->assertSee('Enter full name')
+            ->assertSee('name@example.com')
+            ->assertSee('<option value="0" selected>Inactive</option>', false)
+            ->assertSee('Cancel')
+            ->assertSee('data-password-toggle', false);
 
         $this->post(route('admin.users.store'), [
             'name' => 'Transect Monitor',
@@ -109,13 +208,18 @@ class AdminPanelTest extends TestCase
             'password' => 'survey-passphrase',
             'password_confirmation' => 'survey-passphrase',
             'role' => User::ResearcherRole,
-            'is_active' => '1',
+            'is_active' => '0',
         ])->assertRedirectToRoute('admin.users.index');
 
         $monitor = User::query()->where('email', 'transect@example.test')->firstOrFail();
         $originalPassword = $monitor->password;
         $this->assertFalse($monitor->is_active);
         $this->assertDatabaseHas('users', ['id' => $monitor->id, 'is_active' => false]);
+        $this->assertDatabaseHas('activities', [
+            'event' => Activity::ResearcherCreated,
+            'actor_id' => $administrator->id,
+            'subject_id' => $monitor->id,
+        ]);
         $this->assertTrue(Hash::check('survey-passphrase', $originalPassword));
 
         $this->get(route('admin.users.index', ['q' => 'Transect', 'role' => User::ResearcherRole]))
@@ -135,6 +239,30 @@ class AdminPanelTest extends TestCase
 
         $this->assertDatabaseHas('users', ['id' => $monitor->id, 'name' => 'Lead Monitor', 'role' => User::AdministratorRole]);
         $this->assertSame($originalPassword, $monitor->fresh()->password);
+    }
+
+    public function test_administrator_can_create_an_active_account_when_selected(): void
+    {
+        $administrator = User::factory()->create(['role' => User::AdministratorRole]);
+        $password = 'active-researcher-passphrase';
+
+        $this->actingAs($administrator)->post(route('admin.users.store'), [
+            'name' => 'Active Monitor',
+            'email' => 'active-monitor@example.test',
+            'password' => $password,
+            'password_confirmation' => $password,
+            'role' => User::ResearcherRole,
+            'is_active' => '1',
+        ])->assertRedirectToRoute('admin.users.index');
+
+        $monitor = User::query()->where('email', 'active-monitor@example.test')->firstOrFail();
+        $this->assertTrue($monitor->is_active);
+        $this->assertTrue(Hash::check($password, $monitor->password));
+
+        $this->post(route('logout'))->assertRedirectToRoute('login');
+        $this->post(route('login.store'), ['email' => $monitor->email, 'password' => $password])
+            ->assertRedirectToRoute('dashboard');
+        $this->assertAuthenticatedAs($monitor);
     }
 
     public function test_administrator_can_use_hash_shaped_text_as_a_literal_password(): void
@@ -186,6 +314,11 @@ class AdminPanelTest extends TestCase
         $monitor->refresh();
         $this->assertFalse($monitor->is_active);
         $this->assertNotSame('previous-token', $monitor->remember_token);
+        $this->assertDatabaseHas('activities', [
+            'event' => Activity::ResearcherStatusChanged,
+            'actor_id' => $administrator->id,
+            'subject_id' => $monitor->id,
+        ]);
 
         $this->actingAs($monitor)->get(route('dashboard'))->assertRedirectToRoute('login');
         $this->assertGuest();

@@ -69,11 +69,7 @@
                                     <details data-workspace-menu name="workspace-menu" class="group relative hidden lg:block">
                                         <summary class="flex cursor-pointer list-none items-center gap-2 rounded-2xl border border-transparent px-2 py-1.5 transition-colors hover:border-slate-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lagoon-700 [&::-webkit-details-marker]:hidden">
                                             <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full {{ auth()->user()->isAdministrator() ? 'bg-purple-100 text-purple-700' : 'bg-teal-100 text-teal-700' }}">
-                                                @if (auth()->user()->isAdministrator())
-                                                    <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.9 8.1-7 10-4.1-1.9-7-5.5-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="m9.2 12 1.8 1.8 3.8-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                                                @else
-                                                    <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.7" /><path d="M5.5 20c.7-3.3 3-5 6.5-5s5.8 1.7 6.5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
-                                                @endif
+                                                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.7" /><path d="M5.5 20c.7-3.3 3-5 6.5-5s5.8 1.7 6.5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
                                             </span>
                                             <span class="flex min-w-0 flex-col items-start gap-0.5">
                                                 <span class="max-w-32 truncate text-sm font-semibold text-slate-700">{{ auth()->user()->name }}</span>
@@ -145,22 +141,15 @@
             </div>
         </div>
 
-        <dialog id="signout-dialog" class="fixed inset-0 m-auto w-11/12 max-w-sm rounded-3xl bg-white shadow-2xl shadow-slate-950/20 backdrop:bg-slate-950/40 backdrop:backdrop-blur-sm" aria-labelledby="signout-dialog-title" aria-describedby="signout-dialog-description">
-            <div class="p-6">
-                <div class="flex flex-col items-center gap-4 text-center">
-                    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-50 text-amber-600">
-                        <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" aria-hidden="true">
-                            <path d="M12 8v4m0 4h.01M10.3 4.8 3.8 16a2 2 0 0 0 1.7 3h13a2 2 0 0 0 1.7-3L13.7 4.8a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </span>
-                    <div>
-                        <h2 id="signout-dialog-title" class="text-lg font-semibold text-slate-900">Sign out of FishTrack?</h2>
-                        <p id="signout-dialog-description" class="mt-1 text-sm leading-6 text-slate-500">You will need to sign in again to access your monitoring workspace.</p>
-                    </div>
+        <dialog id="signout-dialog" class="fixed inset-0 m-auto w-11/12 max-w-sm rounded-3xl bg-white shadow-2xl shadow-slate-950/20 backdrop:bg-slate-950/40" aria-labelledby="signout-dialog-title" aria-describedby="signout-dialog-description">
+            <div class="p-5">
+                <div>
+                    <h2 id="signout-dialog-title" class="text-lg font-semibold text-slate-900">Sign out of FishTrack?</h2>
+                    <p id="signout-dialog-description" class="mt-1 text-sm leading-6 text-slate-500">You will need to sign in again to access your workspace.</p>
                 </div>
-                <div class="mt-6 flex flex-col gap-2">
-                    <button type="button" id="confirm-signout" class="min-h-11 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">Yes, sign out</button>
+                <div class="mt-5 flex justify-end gap-3 border-t border-slate-100 pt-4">
                     <button type="button" id="cancel-signout" autofocus class="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600">Cancel</button>
+                    <button type="button" id="confirm-signout" class="min-h-11 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">Sign out</button>
                 </div>
             </div>
         </dialog>
