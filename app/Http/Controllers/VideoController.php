@@ -229,6 +229,7 @@ class VideoController extends Controller
             $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
                 ->connectTimeout(2)
                 ->timeout(4)
+                ->withToken((string) config('services.fishtrack_vast.token', ''))
                 ->post('/video-preview', ['video_path' => $pythonVideoPath]);
         } catch (ConnectionException) {
             return response()->json(['status' => 'failed'], 503);

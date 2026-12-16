@@ -52,4 +52,9 @@ return [
         )),
     ],
 
+    'fishtrack_vast' => [
+        'url' => env('FISHTRACK_VAST_URL'),
+        'token' => env('FISHTRACK_VAST_TOKEN'),
+    ],
+
 ];

@@ -8,6 +8,7 @@ use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
 use App\Support\FishTrackMediaStorage;
+use App\Support\FishTrackVastInference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -81,7 +82,7 @@ class ProcessingJobController extends Controller
         ]);
     }
 
-    public function cancel(ProcessingJob $processingJob): RedirectResponse
+    public function cancel(ProcessingJob $processingJob, FishTrackVastInference $vastInference): RedirectResponse
     {
         $session = $processingJob->monitoringSession;
         abort_unless($processingJob->processing_mode === 'model' && $session instanceof MonitoringSession, 404);
@@ -105,14 +106,20 @@ class ProcessingJobController extends Controller
                 return 'unavailable';
             }
 
+            $wasProcessing = $job->status === 'processing';
             $job->markCancelled();
 
-            return 'cancelled';
+            return $wasProcessing ? 'cancelled-processing' : 'cancelled';
         }, attempts: 3);
+
+        if ($outcome === 'cancelled-processing') {
+            $vastInference->cancel((int) $processingJob->getKey());
+        }
 
         $redirect = $this->analysisRedirect($session, $processingJob);
 
         return match ($outcome) {
+            'cancelled-processing' => $redirect->with('status', 'Analysis cancelled.'),
             'cancelled' => $redirect->with('status', 'Analysis cancelled.'),
             'closed' => $redirect->withErrors(['processing' => 'This run has already finished.']),
             default => $redirect->withErrors(['processing' => 'The cancellation request could not be saved. Please try again.']),
@@ -140,6 +147,7 @@ class ProcessingJobController extends Controller
             $modelStatus = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
                 ->connectTimeout(3)
                 ->timeout(5)
+                ->withToken((string) config('services.fishtrack_vast.token', ''))
                 ->get('/model/status')
                 ->throw()
                 ->json();

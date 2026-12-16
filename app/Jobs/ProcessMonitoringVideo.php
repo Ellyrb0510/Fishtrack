@@ -10,6 +10,7 @@ use App\Models\Video;
 use App\Notifications\VideoProcessingComplete;
 use App\Notifications\VideoProcessingFailed;
 use App\Support\FishTrackMediaStorage;
+use App\Support\FishTrackVastInference;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -37,8 +38,11 @@ class ProcessMonitoringVideo implements ShouldQueue
 
     public function __construct(public int $processingJobId) {}
 
-    public function handle(PersistVideoProcessingResults $persistResults, FishTrackMediaStorage $mediaStorage): void
-    {
+    public function handle(
+        PersistVideoProcessingResults $persistResults,
+        FishTrackMediaStorage $mediaStorage,
+        FishTrackVastInference $vastInference,
+    ): void {
         $disk = Storage::disk('local');
         $mediaDisk = $mediaStorage->disk();
         $processingJob = DB::transaction(function () use ($disk, $mediaDisk): ?ProcessingJobModel {
@@ -87,40 +91,68 @@ class ProcessMonitoringVideo implements ShouldQueue
         $video = $monitoringSession->video;
         $detectionsPath = 'processing/jobs/'.$processingJob->getKey().'/detections.jsonl';
         $annotatedVideoPath = 'processing/jobs/'.$processingJob->getKey().'/annotated.webm';
+        $useVast = $vastInference->isEnabled();
         $disk->delete([$detectionsPath, $annotatedVideoPath]);
-        $mediaDisk->delete($annotatedVideoPath);
+        if ($useVast) {
+            $mediaDisk->delete([$annotatedVideoPath, $detectionsPath]);
+        } else {
+            $mediaDisk->delete($annotatedVideoPath);
+        }
 
-        $pythonVideoPath = $mediaStorage->isLocal()
-            ? $video->storage_path
-            : 'videos/'.$video->user_id.'/processing/'.$processingJob->getKey().'/'.basename($video->storage_path);
-        $pythonVideoPath = $mediaStorage->stageForPython($video->storage_path, $pythonVideoPath);
+        $pythonVideoPath = null;
+        if ($useVast) {
+            if ($mediaStorage->isLocal()) {
+                throw new RuntimeException('Vast inference requires Railway media storage to use Cloudflare R2.');
+            }
+        } else {
+            $pythonVideoPath = $mediaStorage->isLocal()
+                ? $video->storage_path
+                : 'videos/'.$video->user_id.'/processing/'.$processingJob->getKey().'/'.basename($video->storage_path);
+            $pythonVideoPath = $mediaStorage->stageForPython($video->storage_path, $pythonVideoPath);
+        }
 
         $lastHeartbeat = hrtime(true);
-        $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
-            ->connectTimeout(5)
-            ->timeout((int) config('services.fishtrack_python.processing_timeout'))
-            ->withOptions([
-                'progress' => static function () use ($processingJob, &$lastHeartbeat): void {
-                    $currentTime = hrtime(true);
-                    if ($currentTime - $lastHeartbeat >= self::HeartbeatIntervalSeconds * 1_000_000_000) {
-                        ProcessingJobModel::query()->whereKey($processingJob->getKey())->where('status', 'processing')->touch();
-                        $lastHeartbeat = $currentTime;
-                    }
-                },
-            ])
-            ->acceptJson()
-            ->post('/process', [
-                'video_path' => $pythonVideoPath,
-                'annotated_video_path' => $annotatedVideoPath,
-                'detections_path' => $detectionsPath,
-                'confidence_threshold' => $processingJob->confidence_threshold === null
-                    ? null
-                    : (float) $processingJob->confidence_threshold,
-            ]);
+        $progressCallback = static function () use ($processingJob, &$lastHeartbeat): void {
+            $currentTime = hrtime(true);
+            if ($currentTime - $lastHeartbeat >= self::HeartbeatIntervalSeconds * 1_000_000_000) {
+                ProcessingJobModel::query()->whereKey($processingJob->getKey())->where('status', 'processing')->touch();
+                $lastHeartbeat = $currentTime;
+            }
+        };
+
+        if ($useVast) {
+            $response = $vastInference->process(
+                $processingJob,
+                $video,
+                $mediaDisk,
+                $annotatedVideoPath,
+                $detectionsPath,
+                $progressCallback,
+            );
+        } else {
+            $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
+                ->connectTimeout(5)
+                ->timeout((int) config('services.fishtrack_python.processing_timeout'))
+                ->withToken((string) config('services.fishtrack_vast.token', ''))
+                ->withOptions(['progress' => $progressCallback])
+                ->acceptJson()
+                ->post('/process', [
+                    'video_path' => $pythonVideoPath,
+                    'annotated_video_path' => $annotatedVideoPath,
+                    'detections_path' => $detectionsPath,
+                    'confidence_threshold' => $processingJob->confidence_threshold === null
+                        ? null
+                        : (float) $processingJob->confidence_threshold,
+                ]);
+        }
 
         if ($response->successful()) {
             $result = $response->json();
-            if (is_array($result)
+            if ($useVast && is_array($result)
+                && ($result['annotated_video_path'] ?? null) === $annotatedVideoPath
+                && ($result['detections_path'] ?? null) === $detectionsPath) {
+                $mediaStorage->stageForPython($detectionsPath, $detectionsPath);
+            } elseif (! $useVast && is_array($result)
                 && ($result['annotated_video_path'] ?? null) === $annotatedVideoPath
                 && $disk->exists($annotatedVideoPath)
                 && $disk->size($annotatedVideoPath) > 0) {
@@ -190,6 +222,9 @@ class ProcessMonitoringVideo implements ShouldQueue
             return $job;
         }, attempts: 3);
         $disk->delete($detectionsPath);
+        if ($useVast) {
+            $mediaDisk->delete($detectionsPath);
+        }
 
         if ($completedJob === null) {
             $terminalJob = ProcessingJobModel::query()->find($processingJob->getKey());
@@ -198,7 +233,7 @@ class ProcessMonitoringVideo implements ShouldQueue
             return;
         }
 
-        if (! $mediaStorage->isLocal()) {
+        if (! $useVast && ! $mediaStorage->isLocal()) {
             $disk->delete([$pythonVideoPath, $annotatedVideoPath]);
         }
 
@@ -207,6 +242,8 @@ class ProcessMonitoringVideo implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
+        app(FishTrackVastInference::class)->cancel($this->processingJobId);
+
         $serviceError = $exception instanceof RequestException ? $exception->response->json('detail.code') : null;
         $errorMessage = match ($serviceError) {
             'incomplete_video' => 'The video ended before its reported frame count. Check the original recording and upload a complete copy.',
@@ -219,7 +256,16 @@ class ProcessMonitoringVideo implements ShouldQueue
 
     public function recoverIfStale(CarbonInterface $staleBefore): bool
     {
-        return $this->failRun('The analysis worker stopped responding. Start a new run to analyze this video.', $staleBefore);
+        $failed = $this->failRun(
+            'The analysis worker stopped responding. Start a new run to analyze this video.',
+            $staleBefore,
+        );
+
+        if ($failed) {
+            app(FishTrackVastInference::class)->cancel($this->processingJobId);
+        }
+
+        return $failed;
     }
 
     private function failRun(string $errorMessage, ?CarbonInterface $staleBefore = null): bool
@@ -315,7 +361,10 @@ class ProcessMonitoringVideo implements ShouldQueue
         }
 
         try {
-            app(FishTrackMediaStorage::class)->disk()->delete('processing/jobs/'.$processingJob->getKey().'/annotated.webm');
+            app(FishTrackMediaStorage::class)->disk()->delete([
+                'processing/jobs/'.$processingJob->getKey().'/annotated.webm',
+                'processing/jobs/'.$processingJob->getKey().'/detections.jsonl',
+            ]);
         } catch (Throwable $exception) {
             report($exception);
         }

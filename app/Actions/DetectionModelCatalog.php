@@ -28,6 +28,7 @@ class DetectionModelCatalog
             $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
                 ->connectTimeout(2)
                 ->timeout(3)
+                ->withToken((string) config('services.fishtrack_vast.token', ''))
                 ->get('/model/status')
                 ->throw()
                 ->json();
