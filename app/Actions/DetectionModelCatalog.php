@@ -16,6 +16,11 @@ class DetectionModelCatalog
      */
     public function status(): array
     {
+        $vastUrl = config('services.fishtrack_vast.url');
+        $modelServiceUrl = is_string($vastUrl) && trim($vastUrl) !== ''
+            ? $vastUrl
+            : config('services.fishtrack_python.url');
+
         $defaultStatus = [
             'availability' => 'unknown',
             'load_status' => 'unavailable',
@@ -25,7 +30,7 @@ class DetectionModelCatalog
         ];
 
         try {
-            $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
+            $response = Http::baseUrl(rtrim((string) $modelServiceUrl, '/'))
                 ->connectTimeout(2)
                 ->timeout(3)
                 ->withToken((string) config('services.fishtrack_vast.token', ''))

@@ -143,8 +143,13 @@ class ProcessingJobController extends Controller
             ]);
         }
 
+        $vastUrl = config('services.fishtrack_vast.url');
+        $modelServiceUrl = is_string($vastUrl) && trim($vastUrl) !== ''
+            ? $vastUrl
+            : config('services.fishtrack_python.url');
+
         try {
-            $modelStatus = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
+            $modelStatus = Http::baseUrl(rtrim((string) $modelServiceUrl, '/'))
                 ->connectTimeout(3)
                 ->timeout(5)
                 ->withToken((string) config('services.fishtrack_vast.token', ''))
