@@ -5,6 +5,7 @@ use App\Models\FishSpecies;
 use App\Models\ProcessingJob;
 use App\Models\User;
 use App\Models\Video;
+use App\Support\FishTrackMediaStorage;
 use Database\Seeders\FishSpeciesSeeder;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Foundation\Console\ServeCommand;
@@ -61,11 +62,17 @@ Artisan::command('fishtrack:audit-storage {--grace-hours=24}', function (): int 
     }
 
     $cutoff = now()->subHours($graceHours)->getTimestamp();
-    $disk = Storage::disk('local');
+    $mediaDisk = app(FishTrackMediaStorage::class)->disk();
+    $scratchDisk = Storage::disk('local');
     $confirmedMissingJobs = [];
     $bytes = $count = 0;
 
-    foreach (['videos', 'processing/jobs'] as $directory) {
+    $storageLocations = [['videos', $mediaDisk], ['processing/jobs', $scratchDisk]];
+    if (config('filesystems.media_disk') !== 'local') {
+        $storageLocations[] = ['processing/jobs', $mediaDisk];
+    }
+
+    foreach ($storageLocations as [$directory, $disk]) {
         foreach ($disk->getDriver()->listContents($directory, true) as $file) {
             if (! $file->isFile() || $file->lastModified() === null || $file->lastModified() > $cutoff) {
                 continue;

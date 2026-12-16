@@ -9,6 +9,7 @@ use App\Models\ProcessingJob as ProcessingJobModel;
 use App\Models\Video;
 use App\Notifications\VideoProcessingComplete;
 use App\Notifications\VideoProcessingFailed;
+use App\Support\FishTrackMediaStorage;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -36,10 +37,11 @@ class ProcessMonitoringVideo implements ShouldQueue
 
     public function __construct(public int $processingJobId) {}
 
-    public function handle(PersistVideoProcessingResults $persistResults): void
+    public function handle(PersistVideoProcessingResults $persistResults, FishTrackMediaStorage $mediaStorage): void
     {
         $disk = Storage::disk('local');
-        $processingJob = DB::transaction(function () use ($disk): ?ProcessingJobModel {
+        $mediaDisk = $mediaStorage->disk();
+        $processingJob = DB::transaction(function () use ($disk, $mediaDisk): ?ProcessingJobModel {
             $job = ProcessingJobModel::query()
                 ->with(['monitoringSession.video', 'monitoringSession.user:id,name'])
                 ->lockForUpdate()
@@ -60,7 +62,7 @@ class ProcessMonitoringVideo implements ShouldQueue
             if (! $video instanceof Video) {
                 throw new RuntimeException('The processing job has no source video.');
             }
-            if (! $disk->exists($video->storage_path)) {
+            if (! $mediaDisk->exists($video->storage_path)) {
                 throw new RuntimeException('The stored source video is missing.');
             }
 
@@ -86,6 +88,12 @@ class ProcessMonitoringVideo implements ShouldQueue
         $detectionsPath = 'processing/jobs/'.$processingJob->getKey().'/detections.jsonl';
         $annotatedVideoPath = 'processing/jobs/'.$processingJob->getKey().'/annotated.webm';
         $disk->delete([$detectionsPath, $annotatedVideoPath]);
+        $mediaDisk->delete($annotatedVideoPath);
+
+        $pythonVideoPath = $mediaStorage->isLocal()
+            ? $video->storage_path
+            : 'videos/'.$video->user_id.'/processing/'.$processingJob->getKey().'/'.basename($video->storage_path);
+        $pythonVideoPath = $mediaStorage->stageForPython($video->storage_path, $pythonVideoPath);
 
         $lastHeartbeat = hrtime(true);
         $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
@@ -102,7 +110,7 @@ class ProcessMonitoringVideo implements ShouldQueue
             ])
             ->acceptJson()
             ->post('/process', [
-                'video_path' => $video->storage_path,
+                'video_path' => $pythonVideoPath,
                 'annotated_video_path' => $annotatedVideoPath,
                 'detections_path' => $detectionsPath,
                 'confidence_threshold' => $processingJob->confidence_threshold === null
@@ -111,11 +119,19 @@ class ProcessMonitoringVideo implements ShouldQueue
             ]);
 
         if ($response->successful()) {
+            $result = $response->json();
+            if (is_array($result)
+                && ($result['annotated_video_path'] ?? null) === $annotatedVideoPath
+                && $disk->exists($annotatedVideoPath)
+                && $disk->size($annotatedVideoPath) > 0) {
+                $mediaStorage->publishPythonArtifact($annotatedVideoPath, $annotatedVideoPath);
+            }
+
             ProcessingJobModel::query()->whereKey($processingJob->getKey())->where('status', 'processing')
                 ->update(['progress' => ProcessingJobModel::SavingProgress]);
         }
 
-        $completedJob = DB::transaction(static function () use ($persistResults, $processingJob, $response, $disk, $detectionsPath, $annotatedVideoPath, $video, $monitoringSession): ?ProcessingJobModel {
+        $completedJob = DB::transaction(static function () use ($persistResults, $processingJob, $response, $disk, $mediaDisk, $detectionsPath, $annotatedVideoPath, $video, $monitoringSession): ?ProcessingJobModel {
             $job = ProcessingJobModel::query()->lockForUpdate()->findOrFail($processingJob->getKey());
 
             if ($job->status !== 'processing') {
@@ -137,8 +153,8 @@ class ProcessMonitoringVideo implements ShouldQueue
                 || preg_match('/\A[0-9a-f]{64}\z/', $result['model_sha256']) !== 1
                 || ($countingMethodVersion !== null && (! is_string($countingMethodVersion)
                     || preg_match('/\A[a-z0-9-]{1,64}\z/', $countingMethodVersion) !== 1))
-                || ! $disk->exists($annotatedVideoPath)
-                || $disk->size($annotatedVideoPath) === 0
+                || ! $mediaDisk->exists($annotatedVideoPath)
+                || $mediaDisk->size($annotatedVideoPath) === 0
                 || ! $disk->exists($detectionsPath)) {
                 throw new RuntimeException('The Python service returned incomplete processing files.');
             }
@@ -180,6 +196,10 @@ class ProcessMonitoringVideo implements ShouldQueue
             $this->clearProcessingArtifacts($processingJob, $terminalJob?->status === 'failed');
 
             return;
+        }
+
+        if (! $mediaStorage->isLocal()) {
+            $disk->delete([$pythonVideoPath, $annotatedVideoPath]);
         }
 
         rescue(static fn () => $monitoringSession->user->notifyNow(new VideoProcessingComplete($completedJob, $monitoringSession)));
@@ -278,6 +298,11 @@ class ProcessMonitoringVideo implements ShouldQueue
         $disk = Storage::disk('local');
         $files = $disk->allFiles($processingJob->storageDirectoryPath());
 
+        $video = $processingJob->monitoringSession?->video;
+        if ($video instanceof Video && ! app(FishTrackMediaStorage::class)->isLocal()) {
+            $files[] = 'videos/'.$video->user_id.'/processing/'.$processingJob->getKey().'/'.basename($video->storage_path);
+        }
+
         if ($preserveStopMarker) {
             $files = array_values(array_filter(
                 $files,
@@ -287,6 +312,12 @@ class ProcessMonitoringVideo implements ShouldQueue
 
         if ($files !== []) {
             $disk->delete($files);
+        }
+
+        try {
+            app(FishTrackMediaStorage::class)->disk()->delete('processing/jobs/'.$processingJob->getKey().'/annotated.webm');
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 }

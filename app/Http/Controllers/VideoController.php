@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
+use App\Support\FishTrackMediaStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -52,7 +53,7 @@ class VideoController extends Controller
         return view('videos.index', compact('videos', 'search'));
     }
 
-    public function store(StoreVideoRequest $request): RedirectResponse|JsonResponse
+    public function store(StoreVideoRequest $request, FishTrackMediaStorage $mediaStorage): RedirectResponse|JsonResponse
     {
         Gate::authorize('create', Video::class);
 
@@ -63,7 +64,15 @@ class VideoController extends Controller
         }
 
         $user = $request->user();
-        $storagePath = $file->store('videos/'.$user->getKey(), 'local');
+        try {
+            $storagePath = $file->store('videos/'.$user->getKey(), $mediaStorage->diskName());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => 'The video could not be stored. Please try again.'], 500)
+                : back()->withErrors(['video' => 'The video could not be stored. Please try again.']);
+        }
 
         if (! is_string($storagePath)) {
             return $request->expectsJson()
@@ -88,7 +97,11 @@ class VideoController extends Controller
                 return $video;
             });
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($storagePath);
+            try {
+                $mediaStorage->disk()->delete($storagePath);
+            } catch (Throwable $cleanupException) {
+                report($cleanupException);
+            }
 
             throw $exception;
         }
@@ -109,11 +122,12 @@ class VideoController extends Controller
         return to_route('videos.index')->with('status', 'Video uploaded successfully.');
     }
 
-    public function destroy(Video $video): RedirectResponse
+    public function destroy(Video $video, FishTrackMediaStorage $mediaStorage): RedirectResponse
     {
         Gate::authorize('delete', $video);
 
-        $disk = Storage::disk('local');
+        $disk = $mediaStorage->disk();
+        $scratchDisk = Storage::disk('local');
         $sourcePath = $video->storage_path;
         $pendingPath = $sourcePath.'.deleting';
         $staged = false;
@@ -160,9 +174,9 @@ class VideoController extends Controller
             return to_route('videos.index')->withErrors(['video' => 'This video is linked to a monitoring session.']);
         }
 
-        $filesToDelete = [$pendingPath, $sourcePath.'.browser.webm', $sourcePath.'.converting.webm'];
+        $filesToDelete = [$pendingPath, $sourcePath, $sourcePath.'.browser.webm', $sourcePath.'.converting.webm'];
         foreach ($processingDirectories as $directory) {
-            $filesToDelete = [...$filesToDelete, ...$disk->allFiles($directory)];
+            $filesToDelete[] = $directory.'/annotated.webm';
         }
 
         if (! $disk->delete($filesToDelete)) {
@@ -171,14 +185,23 @@ class VideoController extends Controller
             return to_route('videos.index')->withErrors(['video' => 'The video was removed from the library. Some files could not be cleared from storage.']);
         }
 
+        foreach ($processingDirectories as $directory) {
+            $scratchDisk->delete($scratchDisk->allFiles($directory));
+            $scratchDisk->delete($scratchDisk->allFiles(
+                'videos/'.$video->user_id.'/processing/'.basename($directory),
+            ));
+        }
+        $scratchDisk->delete($scratchDisk->allFiles('videos/'.$video->user_id.'/previews/'.$video->getKey()));
+
         return to_route('videos.index')->with('status', 'Video deleted.');
     }
 
-    public function preparePreview(Video $video): JsonResponse
+    public function preparePreview(Video $video, FishTrackMediaStorage $mediaStorage): JsonResponse
     {
         Gate::authorize('view', $video);
 
-        $disk = Storage::disk('local');
+        $disk = $mediaStorage->disk();
+        $scratchDisk = Storage::disk('local');
         abort_unless($disk->exists($video->storage_path), 404);
 
         if ($disk->exists($video->storage_path.'.browser.webm')) {
@@ -188,18 +211,44 @@ class VideoController extends Controller
             ]);
         }
 
+        $pythonVideoPath = $mediaStorage->isLocal()
+            ? $video->storage_path
+            : 'videos/'.$video->user_id.'/previews/'.$video->getKey().'/'.basename($video->storage_path);
+
+        try {
+            if (! $mediaStorage->isLocal() && ! $scratchDisk->exists($pythonVideoPath)) {
+                $mediaStorage->stageForPython($video->storage_path, $pythonVideoPath);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['status' => 'failed'], 503);
+        }
+
         try {
             $response = Http::baseUrl(rtrim((string) config('services.fishtrack_python.url'), '/'))
                 ->connectTimeout(2)
                 ->timeout(4)
-                ->post('/video-preview', ['video_path' => $video->storage_path]);
+                ->post('/video-preview', ['video_path' => $pythonVideoPath]);
         } catch (ConnectionException) {
             return response()->json(['status' => 'failed'], 503);
         }
 
         if ($response->successful()) {
             $status = $response->json('status');
-            if ($status === 'ready' && $disk->exists($video->storage_path.'.browser.webm')) {
+            $localPreviewPath = $pythonVideoPath.'.browser.webm';
+            if ($status === 'ready' && $scratchDisk->exists($localPreviewPath)) {
+                if (! $mediaStorage->isLocal()) {
+                    try {
+                        $mediaStorage->publishPythonArtifact($localPreviewPath, $video->storage_path.'.browser.webm');
+                        $scratchDisk->delete([$pythonVideoPath, $localPreviewPath]);
+                    } catch (Throwable $exception) {
+                        report($exception);
+
+                        return response()->json(['status' => 'failed'], 503);
+                    }
+                }
+
                 return response()->json([
                     'status' => 'ready',
                     'url' => route('videos.preview', ['video' => $video, 'variant' => 'browser']),
@@ -211,23 +260,37 @@ class VideoController extends Controller
                     'retry_after_seconds' => $status === 'busy' ? 5 : 2,
                 ], 202);
             }
+
+            if ($status === 'failed' && ! $mediaStorage->isLocal()) {
+                $scratchDisk->delete([$pythonVideoPath, $localPreviewPath]);
+            }
         }
 
         return response()->json(['status' => 'failed'], 422);
     }
 
-    public function preview(Request $request, Video $video): BinaryFileResponse
+    public function preview(Request $request, Video $video, FishTrackMediaStorage $mediaStorage): BinaryFileResponse|RedirectResponse
     {
         Gate::authorize('view', $video);
 
-        $disk = Storage::disk('local');
+        $disk = $mediaStorage->disk();
         $browserVariant = $request->query('variant') === 'browser';
         $path = $video->storage_path.($browserVariant ? '.browser.webm' : '');
 
         abort_unless($disk->exists($path), 404);
 
+        $contentType = $browserVariant ? 'video/webm' : $video->mime_type;
+
+        if (! $mediaStorage->isLocal()) {
+            return redirect()->away($disk->temporaryUrl($path, now()->addMinutes(10), [
+                'ResponseContentType' => $contentType,
+                'ResponseContentDisposition' => 'inline',
+                'ResponseCacheControl' => 'private, no-store, max-age=0',
+            ]))->header('Cache-Control', 'private, no-store');
+        }
+
         $response = response()->file($disk->path($path), [
-            'Content-Type' => $browserVariant ? 'video/webm' : $video->mime_type,
+            'Content-Type' => $contentType,
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

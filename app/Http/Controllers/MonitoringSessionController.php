@@ -10,6 +10,7 @@ use App\Models\Activity;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
+use App\Support\FishTrackMediaStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -234,7 +235,7 @@ class MonitoringSessionController extends Controller
         return to_route('monitoring-sessions.index')->with('status', 'Draft monitoring session removed.');
     }
 
-    public function annotatedVideo(ProcessingJob $processingJob): BinaryFileResponse
+    public function annotatedVideo(ProcessingJob $processingJob, FishTrackMediaStorage $mediaStorage): BinaryFileResponse|RedirectResponse
     {
         $monitoringSession = $processingJob->monitoringSession;
 
@@ -243,12 +244,21 @@ class MonitoringSessionController extends Controller
         Gate::authorize('view', $monitoringSession);
 
         $storagePath = $processingJob->annotated_video_path;
-        $disk = Storage::disk('local');
+        $disk = $mediaStorage->disk();
 
         abort_unless(is_string($storagePath) && $disk->exists($storagePath), 404);
 
+        $contentType = str_ends_with($storagePath, '.webm') ? 'video/webm' : 'video/mp4';
+        if (! $mediaStorage->isLocal()) {
+            return redirect()->away($disk->temporaryUrl($storagePath, now()->addMinutes(10), [
+                'ResponseContentType' => $contentType,
+                'ResponseContentDisposition' => 'inline',
+                'ResponseCacheControl' => 'private, no-store, max-age=0',
+            ]))->header('Cache-Control', 'private, no-store');
+        }
+
         $response = response()->file($disk->path($storagePath), [
-            'Content-Type' => str_ends_with($storagePath, '.webm') ? 'video/webm' : 'video/mp4',
+            'Content-Type' => $contentType,
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

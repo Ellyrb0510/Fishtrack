@@ -7,6 +7,7 @@ use App\Jobs\ProcessMonitoringVideo;
 use App\Models\MonitoringSession;
 use App\Models\ProcessingJob;
 use App\Models\Video;
+use App\Support\FishTrackMediaStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -118,7 +119,7 @@ class ProcessingJobController extends Controller
         };
     }
 
-    public function store(MonitoringSession $monitoringSession, ModelConfidenceThreshold $modelConfidenceThreshold): RedirectResponse
+    public function store(MonitoringSession $monitoringSession, ModelConfidenceThreshold $modelConfidenceThreshold, FishTrackMediaStorage $mediaStorage): RedirectResponse
     {
         Gate::authorize('process', $monitoringSession);
 
@@ -127,7 +128,7 @@ class ProcessingJobController extends Controller
         }
 
         $video = $monitoringSession->video;
-        $disk = Storage::disk('local');
+        $disk = $mediaStorage->disk();
 
         if (! $video instanceof Video || ! $disk->exists($video->storage_path)) {
             return back()->withErrors([
